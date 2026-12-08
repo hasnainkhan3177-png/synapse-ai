@@ -4949,7 +4949,7 @@ def save_generated_flashcard_deck(
         deck_row = conn.execute("SELECT * FROM flashcard_decks WHERE id = ?", (deck_id,)).fetchone()
         deck_dict = dict(deck_row) if deck_row else {"id": deck_id, "subject_id": subject_id, "source_file": clean_file, "topic": clean_topic}
 
-    summary = get_flashcards_for_subject(subject_id, student_id=sid, deck_id=deck_id)
+    summary = get_flashcards_for_subject(subject_id, student_id=sid, deck_id=deck_id, source_file=clean_file)
     return {
         "deck": deck_dict,
         "flashcards": saved,
@@ -5044,12 +5044,17 @@ def get_flashcards_for_subject(
         all_sub_cards = [dict(r) for r in all_sub_rows]
         sub_counts = _compute_deck_summary_counts(all_sub_cards, now_iso)
 
-        decks = list_flashcard_decks(subject_id, student_id=sid)
+        all_decks = list_flashcard_decks(subject_id, student_id=sid)
+        decks = [d for d in all_decks if (d.get("source_file") or "") == clean_file] if clean_file else all_decks
         active_deck: Optional[Dict[str, Any]] = None
         selected_cards: List[Dict[str, Any]] = []
 
         if clean_deck:
             active_deck = next((d for d in decks if d["id"] == clean_deck), None)
+            if active_deck and clean_topic:
+                t_key = _normalize_flashcard_topic_key(clean_topic)
+                if _normalize_flashcard_topic_key(active_deck.get("topic") or "") != t_key:
+                    active_deck = None
             if active_deck:
                 rows = conn.execute(
                     """
@@ -5061,13 +5066,13 @@ def get_flashcards_for_subject(
                 ).fetchall()
                 selected_cards = [dict(r) for r in rows]
         elif clean_file:
-            file_decks = [d for d in decks if (d.get("source_file") or "") == clean_file]
             if clean_topic:
                 t_key = _normalize_flashcard_topic_key(clean_topic)
-                matching = [d for d in file_decks if _normalize_flashcard_topic_key(d.get("topic") or "") == t_key]
-                active_deck = matching[0] if matching else (file_decks[0] if file_decks else None)
+                matching = [d for d in decks if _normalize_flashcard_topic_key(d.get("topic") or "") == t_key]
+                # Never fall back to a different topic's deck when an explicit topic was requested
+                active_deck = matching[0] if matching else None
             else:
-                active_deck = file_decks[0] if file_decks else None
+                active_deck = decks[0] if decks else None
 
             if active_deck:
                 rows = conn.execute(
@@ -5079,9 +5084,23 @@ def get_flashcards_for_subject(
                     (subject_id, sid, active_deck["id"]),
                 ).fetchall()
                 selected_cards = [dict(r) for r in rows]
+        elif clean_topic:
+            t_key = _normalize_flashcard_topic_key(clean_topic)
+            matching = [d for d in all_decks if _normalize_flashcard_topic_key(d.get("topic") or "") == t_key]
+            active_deck = matching[0] if matching else None
+            if active_deck:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM flashcard_reviews
+                    WHERE subject_id = ? AND student_id = ? AND deck_id = ?
+                    ORDER BY created_at ASC, id ASC
+                    """,
+                    (subject_id, sid, active_deck["id"]),
+                ).fetchall()
+                selected_cards = [dict(r) for r in rows]
         else:
-            if decks:
-                active_deck = decks[0]
+            if all_decks:
+                active_deck = all_decks[0]
                 rows = conn.execute(
                     """
                     SELECT * FROM flashcard_reviews

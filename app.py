@@ -10914,16 +10914,29 @@ def _resolve_doc_for_agent_topic(subject_id: str, student_id: str, topic: str, e
     if topic and files:
         outline = _get_validated_outline_report(subject_id).get("outline") or []
         t_low = topic.strip().lower()
+        t_norm = re.sub(r"^\d+[\.\)]\s*", "", t_low).strip()
+        exact_files: List[str] = []
+        partial_files: List[str] = []
         for item in outline:
-            title = str(item.get("title") or item.get("topic") or "").lower()
+            title = str(item.get("title") or item.get("topic") or "").strip().lower()
+            title_norm = re.sub(r"^\d+[\.\)]\s*", "", title).strip()
             fn = str(item.get("file") or "").strip()
-            if fn and title and (t_low in title or title in t_low):
-                return fn
+            if not fn or not title:
+                continue
+            if t_low == title or (t_norm and t_norm == title_norm):
+                if fn not in exact_files:
+                    exact_files.append(fn)
+            elif len(t_norm) >= 3 and (t_norm in title_norm or (len(title_norm) >= 3 and title_norm in t_norm)):
+                if fn not in partial_files:
+                    partial_files.append(fn)
+        if len(exact_files) == 1:
+            return exact_files[0]
+        if len(exact_files) == 0 and len(partial_files) == 1:
+            return partial_files[0]
         t_toks = re.findall(r"[a-z]{3,}", t_low)
-        for fn in files:
-            fn_low = fn.lower()
-            if any(tok in fn_low for tok in t_toks):
-                return fn
+        name_matches = [fn for fn in files if any(tok in fn.lower() for tok in t_toks)]
+        if len(name_matches) == 1:
+            return name_matches[0]
     return ""
 
 
@@ -11351,6 +11364,8 @@ def _execute_phase5_orchestrator_turn(
                 "topic": fc_art.get("topic"),
                 "count": len(fc_art.get("flashcards") or []),
                 "source_document": fc_art.get("source_document"),
+                "deck_id": (fc_art.get("deck") or {}).get("id") or "",
+                "subject_id": sub_id,
             }
             if isinstance(fc_art, dict)
             else None

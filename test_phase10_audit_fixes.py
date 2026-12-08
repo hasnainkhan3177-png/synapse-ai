@@ -1767,6 +1767,157 @@ class TestPhase10AuditFixes(unittest.TestCase):
         self.client.delete(f"/subjects/{java_id}", headers={"X-Student-Id": "alice"})
         self.client.delete(f"/subjects/{bob_id}", headers={"X-Student-Id": "bob"})
 
+    def test_18b_flashcards_strict_document_topic_and_frontend_guards(self):
+        """
+        Regression tests for cross-document/stale flashcard leakage:
+        1. GET /flashcards/reviews with document=testnotes.pdf must filter `decks` to testnotes.pdf
+           and must reject/ignore mismatched `deck_id` from JAVA_Module_1.pdf.
+        2. GET /flashcards/reviews with document + topic when that topic deck does not exist must NOT
+           fall back to another topic's or document's deck.
+        3. Generating Java first, then generating testnotes.pdf / '1. Projectile Motion' (and simulated
+           regeneration error) never leaks Java cards, and agent doc resolution picks testnotes.pdf.
+        4. Frontend app.js enforces async request-sequence guards, stale-stage clearing, saved-deck
+           filtering, Tutor/Gap-action scoping, logout selection cleanup, and v33 cache busting.
+        """
+        sub_id = self.client.post("/subjects", json={"name": "Mixed Java And Physics"}, headers={"X-Student-Id": "alice"}).get_json()["id"]
+        chunks = [
+            {
+                "file": "JAVA_Module_1.pdf",
+                "page": 5,
+                "text": "1. Process-oriented model or function-oriented programming organizes code around linear execution on data, whereas OOP organizes around objects.",
+            },
+            {
+                "file": "testnotes.pdf",
+                "page": 1,
+                "text": (
+                    "Workshop 2\n"
+                    "1. Projectile motion: A football is kicked at theta = 40 degrees with speed V = 14 m/s.\n"
+                    "Air resistance may be ignored. Horizontal velocity stays constant; vertical acceleration is -g.\n"
+                    "2. Relative Motion: A woman walks on a moving sidewalk at 2.0 m/s."
+                ),
+            },
+        ]
+        app_module.save_subject_chunks(sub_id, chunks)
+        app_module.db.upsert_document(sub_id, "JAVA_Module_1.pdf", student_id="alice", pages_total=1, chunks_count=1, extraction_status="ok")
+        app_module.db.upsert_document(sub_id, "testnotes.pdf", student_id="alice", pages_total=1, chunks_count=1, extraction_status="ok")
+        app_module.save_subject_outline(
+            sub_id,
+            [
+                {"title": "1. Process-oriented model or function-oriented programming", "file": "JAVA_Module_1.pdf", "page": 5},
+                {"title": "1. Projectile motion", "file": "testnotes.pdf", "page": 1},
+                {"title": "2. Relative Motion", "file": "testnotes.pdf", "page": 1},
+            ],
+        )
+
+        def fake_groq(client, model, messages, **kwargs):
+            prompt = messages[0]["content"]
+            if "JAVA_Module_1.pdf" in prompt:
+                return json.dumps({
+                    "flashcards": [
+                        {"front": "What is the Process-oriented model or function-oriented programming?", "back": "Code acting linearly on data.", "page": 5},
+                    ],
+                    "limitation_note": "",
+                })
+            if "Relative Motion" in prompt:
+                return json.dumps({
+                    "flashcards": [
+                        {"front": "How fast does the woman walk relative to the sidewalk?", "back": "2.0 m/s.", "page": 1},
+                    ],
+                    "limitation_note": "",
+                })
+            return json.dumps({
+                "flashcards": [
+                    {"front": "Launch angle of football?", "back": "40 degrees.", "page": 1},
+                    {"front": "Initial speed of football?", "back": "14 m/s.", "page": 1},
+                    {"front": "Air resistance assumption?", "back": "Ignored.", "page": 1},
+                    {"front": "Horizontal acceleration in projectile motion?", "back": "Zero.", "page": 1},
+                    {"front": "Vertical acceleration in projectile motion?", "back": "-g.", "page": 1},
+                ],
+                "limitation_note": "",
+            })
+
+        with patch("app.get_groq_client", return_value=MagicMock()), patch("app.call_groq_with_retry", side_effect=fake_groq):
+            java_res = self.client.post(
+                "/flashcards",
+                json={"subject": sub_id, "document": "JAVA_Module_1.pdf", "topic": "1. Process-oriented model or function-oriented programming", "count": 5},
+                headers={"X-Student-Id": "alice"},
+            )
+            self.assertEqual(java_res.status_code, 200)
+            java_deck_id = java_res.get_json()["deck"]["id"]
+
+            # Seed Relative Motion on testnotes.pdf BEFORE Projectile Motion exists
+            rel_res = self.client.post(
+                "/flashcards",
+                json={"subject": sub_id, "document": "testnotes.pdf", "topic": "2. Relative Motion", "count": 3},
+                headers={"X-Student-Id": "alice"},
+            )
+            self.assertEqual(rel_res.status_code, 200)
+
+            # 1. Passing document=testnotes.pdf + mismatched java_deck_id must NOT return Java cards
+            mismatched = self.client.get(
+                f"/flashcards/reviews?subject={sub_id}&document=testnotes.pdf&deck_id={java_deck_id}",
+                headers={"X-Student-Id": "alice"},
+            ).get_json()
+            self.assertIsNone(mismatched["active_deck"])
+            self.assertEqual(mismatched["cards"], [])
+            self.assertTrue(all(d["source_file"] == "testnotes.pdf" for d in mismatched["decks"]))
+
+            # 2. Querying testnotes.pdf + topic '1. Projectile Motion' before it exists must NOT fall back to Relative Motion or Java
+            missing_topic = self.client.get(
+                f"/flashcards/reviews?subject={sub_id}&document=testnotes.pdf&topic=1.+Projectile+Motion",
+                headers={"X-Student-Id": "alice"},
+            ).get_json()
+            self.assertIsNone(missing_topic["active_deck"])
+            self.assertEqual(missing_topic["cards"], [])
+            self.assertTrue(all(d["source_file"] == "testnotes.pdf" for d in missing_topic["decks"]))
+
+            # 3. Generate '1. Projectile Motion' (count=5) from testnotes.pdf -> strictly 5 Projectile cards, zero Java leakage
+            proj_res = self.client.post(
+                "/flashcards",
+                json={"subject": sub_id, "document": "testnotes.pdf", "topic": "1. Projectile Motion", "count": 5},
+                headers={"X-Student-Id": "alice"},
+            )
+            self.assertEqual(proj_res.status_code, 200)
+            proj_json = proj_res.get_json()
+            self.assertEqual(len(proj_json["flashcards"]), 5)
+            self.assertEqual(proj_json["summary"]["active_deck"]["source_file"], "testnotes.pdf")
+            self.assertTrue(all(c["source_file"] == "testnotes.pdf" for c in proj_json["summary"]["cards"]))
+            self.assertTrue(all("process-oriented" not in c["front"].lower() for c in proj_json["summary"]["cards"]))
+
+            # Verify agent topic resolution resolves unambiguously to testnotes.pdf and rejects ambiguous prefixes
+            resolved = app_module._resolve_doc_for_agent_topic(sub_id, "alice", "1. Projectile Motion")
+            self.assertEqual(resolved, "testnotes.pdf")
+            ambiguous = app_module._resolve_doc_for_agent_topic(sub_id, "alice", "1.")
+            self.assertEqual(ambiguous, "")
+
+        # Simulate Groq failure on regeneration -> backend returns error without corrupting existing decks
+        with patch("app.get_groq_client", return_value=MagicMock()), patch("app.call_groq_with_retry", side_effect=app_module.FreeLimitError("rate limit")):
+            fail_res = self.client.post(
+                "/flashcards",
+                json={"subject": sub_id, "document": "testnotes.pdf", "topic": "1. Projectile Motion", "count": 5},
+                headers={"X-Student-Id": "alice"},
+            )
+            self.assertEqual(fail_res.status_code, 429)
+
+        # 4. Frontend JS & cache-busting contract checks
+        with open(os.path.join(BASE_DIR, "static", "js", "app.js"), "r", encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("fcRequestSeq", js)
+        self.assertIn("_clearFlashcardsStageState", js)
+        self.assertIn("_sanitizeFlashcardsSummaryForSelection", js)
+        self.assertIn("openGeneratedFlashcardsFromTutor", js)
+        reset_idx = js.index("function resetClientUserState()")
+        reset_end = js.index("\n}\n", reset_idx)
+        reset_slice = js[reset_idx:reset_end]
+        self.assertIn('localStorage.removeItem("synapse_fc_selection")', reset_slice)
+        self.assertIn('"fc-deck-select"', reset_slice)
+
+        with open(os.path.join(BASE_DIR, "templates", "index.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn("app.js') }}?v=34", html)
+
+        self.client.delete(f"/subjects/{sub_id}", headers={"X-Student-Id": "alice"})
+
     def test_19_document_scope_and_quiz_reliability(self):
         """
         Verify complete document-level isolation across AI Tutor, Quiz, Diagnostic, Flashcards,

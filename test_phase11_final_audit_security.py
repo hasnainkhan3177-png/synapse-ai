@@ -307,7 +307,7 @@ class TestPhase11FinalAuditSecurity(unittest.TestCase):
         with open(os.path.join(BASE_DIR, "static", "sw.js"), "r", encoding="utf-8") as f:
             sw_txt = f.read()
         self.assertNotIn("caches.match(event.request)\n  )", sw_txt)
-        self.assertIn("synapse-ai-shell-v32", sw_txt)
+        self.assertIn("synapse-ai-shell-v34", sw_txt)
 
     def test_05_python_app_runtime_enforces_auth_even_with_transitive_unittest_import(self):
         # Even when numpy/scipy transitively keeps 'unittest' in sys.modules,

@@ -46,6 +46,8 @@ const state = {
   fcDocument: "",
   fcDeckId: "",
   fcFiles: [],
+  fcRequestSeq: 0,
+  fcSkipSavedRestore: false,
   analyticsSubjectId: "",
   analyticsDocument: null,
   analyticsFiles: [],
@@ -950,6 +952,9 @@ async function onSubjectChanged(newId) {
   state.fcDocument = "";
   state.fcDeckId = "";
   state.fcFiles = [];
+  state.fcRequestSeq = (state.fcRequestSeq || 0) + 1;
+  state.fcSkipSavedRestore = false;
+  _clearFlashcardsStageState({ clearDecks: true, clearDeckId: true });
   state.analyticsSubjectId = newId;
   state.analyticsDocument = null;
   state.analyticsFiles = [];
@@ -1829,6 +1834,7 @@ function _sourceModeBannerHtml(sourceMode) {
 }
 
 window._tutorGeneratedQuizzes = window._tutorGeneratedQuizzes || {};
+window._tutorGeneratedFlashcardTargets = window._tutorGeneratedFlashcardTargets || {};
 
 function _renderTutorAgentMetaHtml(agentMeta) {
   if (!agentMeta || typeof agentMeta !== "object") return "";
@@ -1873,13 +1879,15 @@ function _renderTutorAgentMetaHtml(agentMeta) {
   }
 
   if (fcSummary && fcSummary.count) {
+    const fcKey = String(fcSummary.deck_id || `tfc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    window._tutorGeneratedFlashcardTargets[fcKey] = fcSummary;
     parts.push(`
       <div class="agent-quiz-card">
         <div class="agent-card-info">
           <div class="agent-card-title">Flashcards Saved — ${esc(fcSummary.topic || "Topic")}</div>
           <div class="agent-card-sub">${Number(fcSummary.count)} card(s)${fcSummary.source_document ? ` · ${esc(fcSummary.source_document)}` : ""}</div>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('flashcards')">Open Flashcards</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openGeneratedFlashcardsFromTutor('${esc(fcKey)}')">Open Flashcards</button>
       </div>
     `);
   }
@@ -1929,6 +1937,28 @@ function openGeneratedQuizFromTutor(quizKey) {
   state.activeQuiz = qData;
   state.lastQuizAttemptResult = null;
   openLoadedQuiz();
+}
+
+async function openGeneratedFlashcardsFromTutor(fcKey) {
+  const fcData = window._tutorGeneratedFlashcardTargets && window._tutorGeneratedFlashcardTargets[fcKey];
+  if (!fcData) {
+    await navigateTo("flashcards");
+    return;
+  }
+  const targetSub = fcData.subject_id || state.currentSubjectId;
+  if (targetSub && targetSub !== state.currentSubjectId) {
+    state.currentSubjectId = targetSub;
+    localStorage.setItem("synapse_subject_id", targetSub);
+    renderSubjectSelector();
+  }
+  state.fcSubjectId = targetSub;
+  state.fcDocument = fcData.source_document || "";
+  state.fcDeckId = fcData.deck_id || "";
+  state.fcSkipSavedRestore = true;
+  _clearFlashcardsStageState({ clearDecks: false, clearDeckId: false });
+  const topicInp = document.getElementById("fc-topic-input");
+  if (topicInp) topicInp.value = fcData.topic || "";
+  await navigateTo("flashcards");
 }
 
 async function approveTutorAgentAction(approvalId, btn) {
@@ -4157,6 +4187,72 @@ function _saveFlashcardSelection() {
   }
 }
 
+function _normalizeFlashcardTopicKey(topic) {
+  return String(topic || "")
+    .trim()
+    .replace(/^\d+[\.\)]\s*/, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase() || "general";
+}
+
+function _clearFlashcardsStageState({ clearDecks = false, clearDeckId = true } = {}) {
+  state.currentCardIdx = 0;
+  if (clearDeckId) {
+    state.fcDeckId = "";
+  }
+  const existingDecks = clearDecks
+    ? []
+    : (Array.isArray(state.flashcardsData && state.flashcardsData.decks) ? state.flashcardsData.decks : []);
+  state.flashcardsData = {
+    cards: [],
+    total: 0,
+    due_count: 0,
+    mastered_count: 0,
+    decks: existingDecks,
+    active_deck: null,
+  };
+}
+
+function _sanitizeFlashcardsSummaryForSelection(data, subjectId, documentName = "", topic = "") {
+  const safeData = data && typeof data === "object" ? data : {};
+  const decks = Array.isArray(safeData.decks) ? safeData.decks : [];
+  const ad = safeData.active_deck || null;
+  if (!ad || !ad.source_file) {
+    return {
+      ...safeData,
+      decks,
+      active_deck: null,
+      cards: [],
+      total: 0,
+      due_count: 0,
+      mastered_count: 0,
+    };
+  }
+  if (subjectId && ad.subject_id && ad.subject_id !== subjectId) {
+    return { ...safeData, decks, active_deck: null, cards: [], total: 0, due_count: 0, mastered_count: 0 };
+  }
+  if (documentName && ad.source_file !== documentName) {
+    return { ...safeData, decks, active_deck: null, cards: [], total: 0, due_count: 0, mastered_count: 0 };
+  }
+  if (topic && _normalizeFlashcardTopicKey(ad.topic || "") !== _normalizeFlashcardTopicKey(topic)) {
+    return { ...safeData, decks, active_deck: null, cards: [], total: 0, due_count: 0, mastered_count: 0 };
+  }
+  const expectedFile = documentName || ad.source_file;
+  const rawCards = Array.isArray(safeData.cards) ? safeData.cards : [];
+  const scopedCards = rawCards.filter((c) => c && (!expectedFile || c.source_file === expectedFile) && (!ad.id || !c.deck_id || c.deck_id === ad.id));
+  if (!scopedCards.length) {
+    return { ...safeData, decks, active_deck: null, cards: [], total: 0, due_count: 0, mastered_count: 0 };
+  }
+  return {
+    ...safeData,
+    decks,
+    active_deck: ad,
+    cards: scopedCards,
+    total: scopedCards.length,
+  };
+}
+
 function _showFlashcardsError(msg) {
   const banner = document.getElementById("fc-error-banner");
   if (!banner) return;
@@ -4254,7 +4350,10 @@ function renderFlashcardDeckSelector(decks, activeDeck) {
   const sel = document.getElementById("fc-deck-select");
   if (!bar || !sel) return;
 
-  const list = Array.isArray(decks) ? decks : [];
+  const allDecks = Array.isArray(decks) ? decks : [];
+  const list = state.fcDocument
+    ? allDecks.filter((dk) => (dk.source_file || "") === state.fcDocument)
+    : allDecks;
   if (!list.length) {
     bar.hidden = true;
     sel.innerHTML = "";
@@ -4280,11 +4379,15 @@ function renderFlashcardDeckSelector(decks, activeDeck) {
 }
 
 async function loadFlashcardsScreen() {
+  const reqSeq = ++state.fcRequestSeq;
   _showFlashcardsError("");
   _renderFlashcardSubjectSelect();
 
+  const skipRestore = Boolean(state.fcSkipSavedRestore);
+  state.fcSkipSavedRestore = false;
   const saved = _getSavedFlashcardSelection();
   if (
+    !skipRestore &&
     saved &&
     saved.subjectId &&
     saved.subjectId === state.fcSubjectId &&
@@ -4296,44 +4399,58 @@ async function loadFlashcardsScreen() {
   }
 
   await loadFlashcardFilesForSubject(state.fcSubjectId);
+  if (reqSeq !== state.fcRequestSeq) return;
 
   try {
     const validFileSet = new Set((state.fcFiles || []).map((f) => f.name));
+    const topicInput = document.getElementById("fc-topic-input");
+    const activeTopicFilter = skipRestore && topicInput ? topicInput.value.trim() : "";
     const opts = {};
-    if (state.fcDeckId) {
-      opts.deck_id = state.fcDeckId;
-    } else if (state.fcDocument) {
-      opts.document = state.fcDocument;
-    }
+    if (state.fcDocument) opts.document = state.fcDocument;
+    if (state.fcDeckId) opts.deck_id = state.fcDeckId;
+    if (activeTopicFilter) opts.topic = activeTopicFilter;
+
     let data = await SynapseAPI.getFlashcards(state.fcSubjectId, opts);
+    if (reqSeq !== state.fcRequestSeq) return;
+
     let ad = data && data.active_deck;
     const deckMatchesScope = Boolean(
       ad &&
       ad.source_file &&
       validFileSet.has(ad.source_file) &&
-      (!state.fcDocument || ad.source_file === state.fcDocument)
+      (!state.fcDocument || ad.source_file === state.fcDocument) &&
+      (!activeTopicFilter || _normalizeFlashcardTopicKey(ad.topic || "") === _normalizeFlashcardTopicKey(activeTopicFilter))
     );
 
     if (state.fcDeckId && !deckMatchesScope) {
       // Stale saved deckId from a removed or mismatched file (e.g. JAVA_Module_1.pdf): clear and reload safely
       state.fcDeckId = "";
       _saveFlashcardSelection();
-      data = state.fcDocument
-        ? await SynapseAPI.getFlashcards(state.fcSubjectId, { document: state.fcDocument })
-        : await SynapseAPI.getFlashcards(state.fcSubjectId, {});
+      const reloadOpts = {};
+      if (state.fcDocument) reloadOpts.document = state.fcDocument;
+      if (activeTopicFilter) reloadOpts.topic = activeTopicFilter;
+      data = await SynapseAPI.getFlashcards(state.fcSubjectId, reloadOpts);
+      if (reqSeq !== state.fcRequestSeq) return;
       ad = data && data.active_deck;
     }
 
-    const activeValid = Boolean(
-      ad &&
-      ad.source_file &&
-      validFileSet.has(ad.source_file) &&
-      (!state.fcDocument || ad.source_file === state.fcDocument)
+    const sanitized = _sanitizeFlashcardsSummaryForSelection(
+      data,
+      state.fcSubjectId,
+      state.fcDocument,
+      activeTopicFilter
     );
-    if (!activeValid) {
+    const activeValid = Boolean(
+      sanitized.active_deck &&
+      sanitized.active_deck.source_file &&
+      validFileSet.has(sanitized.active_deck.source_file) &&
+      sanitized.cards.length
+    );
+
+    if (!activeValid || (skipRestore && !state.fcDocument && !state.fcDeckId)) {
       state.fcDeckId = "";
       state.flashcardsData = {
-        ...data,
+        ...sanitized,
         cards: [],
         total: 0,
         due_count: 0,
@@ -4341,8 +4458,14 @@ async function loadFlashcardsScreen() {
         active_deck: null,
       };
     } else {
-      state.flashcardsData = data;
-      state.fcDeckId = ad.id;
+      state.flashcardsData = sanitized;
+      state.fcDeckId = sanitized.active_deck.id;
+      if (!state.fcDocument && sanitized.active_deck.source_file) {
+        state.fcDocument = sanitized.active_deck.source_file;
+        const docSel = document.getElementById("fc-document-select");
+        if (docSel) docSel.value = state.fcDocument;
+      }
+      _saveFlashcardSelection();
     }
 
     state.currentCardIdx = 0;
@@ -4350,18 +4473,26 @@ async function loadFlashcardsScreen() {
     _updateFlashcardSourceInfo();
     renderFlashcardsDeck();
   } catch (err) {
+    if (reqSeq !== state.fcRequestSeq) return;
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+    renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+    renderFlashcardsDeck();
     showToast(err.message || "Failed to load flashcards");
   }
 }
 
 async function onFlashcardSubjectChange(newSubjectId) {
   if (!newSubjectId) return;
+  state.fcRequestSeq++;
   _showFlashcardsError("");
   state.fcSubjectId = newSubjectId;
   state.fcDocument = "";
-  state.fcDeckId = "";
-  state.currentCardIdx = 0;
+  const topicInp = document.getElementById("fc-topic-input");
+  if (topicInp) topicInp.value = "";
+  _clearFlashcardsStageState({ clearDecks: true, clearDeckId: true });
   localStorage.removeItem("synapse_fc_selection");
+  renderFlashcardDeckSelector([], null);
+  renderFlashcardsDeck();
 
   if (newSubjectId !== state.currentSubjectId) {
     await onSubjectChanged(newSubjectId);
@@ -4371,17 +4502,20 @@ async function onFlashcardSubjectChange(newSubjectId) {
 }
 
 async function onFlashcardDocumentChange(docName) {
+  const reqSeq = ++state.fcRequestSeq;
   _showFlashcardsError("");
   state.fcDocument = docName || "";
-  state.fcDeckId = "";
-  state.currentCardIdx = 0;
+  _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
   _saveFlashcardSelection();
   _updateFlashcardSourceInfo();
+  renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+  renderFlashcardsDeck();
 
   const topicList = document.getElementById("fc-topic-suggestions");
   if (topicList) {
     try {
       const out = await SynapseAPI.getSubjectOutline(state.fcSubjectId, state.fcDocument);
+      if (reqSeq !== state.fcRequestSeq) return;
       const topics = Array.isArray(out.confirmed_topics) && out.confirmed_topics.length
         ? out.confirmed_topics
         : (out.outline || []);
@@ -4389,71 +4523,121 @@ async function onFlashcardDocumentChange(docName) {
         .map((t) => `<option value="${esc(typeof t === "string" ? t : t.title || "")}"></option>`)
         .join("");
     } catch (_) {
+      if (reqSeq !== state.fcRequestSeq) return;
       topicList.innerHTML = "";
     }
   }
 
   try {
+    const topicInp = document.getElementById("fc-topic-input");
+    const topicVal = topicInp ? topicInp.value.trim() : "";
     const opts = state.fcDocument ? { document: state.fcDocument } : {};
+    if (state.fcDocument && topicVal) opts.topic = topicVal;
     const data = await SynapseAPI.getFlashcards(state.fcSubjectId, opts);
+    if (reqSeq !== state.fcRequestSeq) return;
+
     if (!state.fcDocument) {
-      state.flashcardsData = { ...data, cards: [], total: 0, due_count: 0, mastered_count: 0, active_deck: null };
+      state.flashcardsData = {
+        ...data,
+        cards: [],
+        total: 0,
+        due_count: 0,
+        mastered_count: 0,
+        active_deck: null,
+      };
     } else {
-      state.flashcardsData = data;
-      if (data && data.active_deck && data.active_deck.id) {
-        state.fcDeckId = data.active_deck.id;
+      const sanitized = _sanitizeFlashcardsSummaryForSelection(data, state.fcSubjectId, state.fcDocument, topicVal);
+      state.flashcardsData = sanitized;
+      if (sanitized.active_deck && sanitized.active_deck.id) {
+        state.fcDeckId = sanitized.active_deck.id;
         _saveFlashcardSelection();
       }
     }
+    state.currentCardIdx = 0;
     renderFlashcardDeckSelector(state.flashcardsData.decks, state.flashcardsData.active_deck);
     renderFlashcardsDeck();
   } catch (err) {
+    if (reqSeq !== state.fcRequestSeq) return;
     showToast(err.message || "Failed to load decks for selected document");
   }
 }
 
 async function onFlashcardDeckSelected(deckId) {
+  const reqSeq = ++state.fcRequestSeq;
   _showFlashcardsError("");
   state.fcDeckId = deckId || "";
   state.currentCardIdx = 0;
+  if (!state.fcDeckId) {
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+    _saveFlashcardSelection();
+    renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+    _updateFlashcardSourceInfo();
+    renderFlashcardsDeck();
+    return;
+  }
   try {
-    const opts = state.fcDeckId ? { deck_id: state.fcDeckId } : {};
+    const opts = { deck_id: state.fcDeckId };
+    if (state.fcDocument) opts.document = state.fcDocument;
     const data = await SynapseAPI.getFlashcards(state.fcSubjectId, opts);
-    state.flashcardsData = data;
-    if (data && data.active_deck && data.active_deck.source_file) {
+    if (reqSeq !== state.fcRequestSeq) return;
+    const sanitized = _sanitizeFlashcardsSummaryForSelection(data, state.fcSubjectId, state.fcDocument);
+    state.flashcardsData = sanitized;
+    if (sanitized.active_deck && sanitized.active_deck.source_file) {
       const docSel = document.getElementById("fc-document-select");
-      if (state.fcFiles.some((f) => f.name === data.active_deck.source_file)) {
-        state.fcDocument = data.active_deck.source_file;
+      if (state.fcFiles.some((f) => f.name === sanitized.active_deck.source_file)) {
+        state.fcDocument = sanitized.active_deck.source_file;
         if (docSel) docSel.value = state.fcDocument;
       } else {
         state.fcDocument = "";
         if (docSel) docSel.value = "";
       }
+      state.fcDeckId = sanitized.active_deck.id;
+    } else {
+      state.fcDeckId = "";
     }
     _saveFlashcardSelection();
-    renderFlashcardDeckSelector(data.decks, data.active_deck);
+    renderFlashcardDeckSelector(state.flashcardsData.decks, state.flashcardsData.active_deck);
     _updateFlashcardSourceInfo();
     renderFlashcardsDeck();
   } catch (err) {
+    if (reqSeq !== state.fcRequestSeq) return;
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+    renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+    renderFlashcardsDeck();
     showToast(err.message || "Failed to switch flashcard deck");
   }
 }
 
 async function handleGenerateFlashcards() {
+  const reqSeq = ++state.fcRequestSeq;
   _showFlashcardsError("");
   const subjectSelect = document.getElementById("fc-subject-select");
   const docSelect = document.getElementById("fc-document-select");
   const subjectId = (subjectSelect && subjectSelect.value) || state.fcSubjectId || state.currentSubjectId;
-  const documentName = (docSelect && docSelect.value) || state.fcDocument || "";
+  const documentName = docSelect ? String(docSelect.value || "") : (state.fcDocument || "");
   const topic = document.getElementById("fc-topic-input").value.trim();
   const count = Number(document.getElementById("fc-count-input").value || 5);
 
   if (!documentName) {
     const msg = "Please select a Source Document before generating a flashcard deck.";
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+    renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+    renderFlashcardsDeck();
     _showFlashcardsError(msg);
     showToast(msg);
     if (docSelect) docSelect.focus();
     return;
+  }
+
+  state.fcSubjectId = subjectId;
+  state.fcDocument = documentName;
+  _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+  _saveFlashcardSelection();
+  _updateFlashcardSourceInfo();
+  renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+  const stage = document.getElementById("fc-deck-stage");
+  if (stage) {
+    stage.innerHTML = `<div class="empty-state"><h3>Generating flashcards...</h3><div>Creating up to ${esc(count)} grounded card(s) from ${esc(documentName)}${topic ? ` on "${esc(topic)}"` : ""}.</div></div>`;
   }
 
   const btn = document.getElementById("fc-gen-btn");
@@ -4466,28 +4650,40 @@ async function handleGenerateFlashcards() {
       topic,
       count,
     });
+    if (reqSeq !== state.fcRequestSeq) return;
+
     state.fcSubjectId = subjectId;
     state.fcDocument = documentName;
-    if (res && res.summary) {
-      state.flashcardsData = res.summary;
-      state.fcDeckId = (res.deck && res.deck.id) || (res.summary.active_deck && res.summary.active_deck.id) || "";
-    } else {
-      const refreshed = await SynapseAPI.getFlashcards(subjectId, {
+    let rawSummary = res && res.summary ? res.summary : null;
+    if (!rawSummary) {
+      rawSummary = await SynapseAPI.getFlashcards(subjectId, {
         document: documentName,
         deck_id: (res && res.deck && res.deck.id) || "",
+        topic,
       });
-      state.flashcardsData = refreshed;
-      state.fcDeckId = (refreshed.active_deck && refreshed.active_deck.id) || "";
+      if (reqSeq !== state.fcRequestSeq) return;
     }
+
+    const sanitized = _sanitizeFlashcardsSummaryForSelection(rawSummary, subjectId, documentName, topic);
+    if (!sanitized.active_deck || !sanitized.cards.length) {
+      throw new Error(`Generated flashcards did not match selected document '${documentName}'. Please try again.`);
+    }
+
+    state.flashcardsData = sanitized;
+    state.fcDeckId = sanitized.active_deck.id;
     state.currentCardIdx = 0;
     _saveFlashcardSelection();
     renderFlashcardDeckSelector(state.flashcardsData.decks, state.flashcardsData.active_deck);
     _updateFlashcardSourceInfo();
     renderFlashcardsDeck();
     await refreshSubjects();
-    showToast(`Generated ${state.flashcardsData.cards ? state.flashcardsData.cards.length : 0} flashcard(s) from ${documentName}.`);
+    showToast(`Generated ${state.flashcardsData.cards.length} flashcard(s) from ${documentName}.`);
   } catch (err) {
+    if (reqSeq !== state.fcRequestSeq) return;
     const errMsg = err.message || "Failed to generate flashcards";
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
+    renderFlashcardDeckSelector(state.flashcardsData.decks, null);
+    renderFlashcardsDeck();
     _showFlashcardsError(errMsg);
     showToast(errMsg);
   } finally {
@@ -4628,9 +4824,11 @@ async function openGapAction(actionType, topic, docName, subjectId = "") {
     state.fcSubjectId = targetSub;
     state.fcDocument = cleanDoc;
     state.fcDeckId = "";
-    await navigateTo("flashcards");
+    state.fcSkipSavedRestore = true;
+    _clearFlashcardsStageState({ clearDecks: false, clearDeckId: true });
     const topicInp = document.getElementById("fc-topic-input");
-    if (topicInp && topic) topicInp.value = topic;
+    if (topicInp) topicInp.value = topic || "";
+    await navigateTo("flashcards");
     return;
   }
   state.tutorDocument = cleanDoc;
@@ -5911,6 +6109,10 @@ function resetClientUserState() {
   state.fcDocument = "";
   state.fcDeckId = "";
   state.fcFiles = [];
+  state.fcRequestSeq = (state.fcRequestSeq || 0) + 1;
+  state.fcSkipSavedRestore = false;
+  window._tutorGeneratedQuizzes = {};
+  window._tutorGeneratedFlashcardTargets = {};
   state.analyticsSubjectId = "";
   state.analyticsDocument = null;
   state.analyticsFiles = [];
@@ -5926,6 +6128,14 @@ function resetClientUserState() {
   state.memoryGameOpen = false;
   state.pendingFiles = [];
   localStorage.removeItem("synapse_subject_id");
+  localStorage.removeItem("synapse_fc_selection");
+  _showFlashcardsError("");
+  const fcTopicInp = document.getElementById("fc-topic-input");
+  if (fcTopicInp) fcTopicInp.value = "";
+  const fcDeckBar = document.getElementById("fc-saved-decks-bar");
+  if (fcDeckBar) fcDeckBar.hidden = true;
+  const fcStage = document.getElementById("fc-deck-stage");
+  if (fcStage) fcStage.innerHTML = "";
   const tMsgs = document.getElementById("tutor-messages");
   if (tMsgs) tMsgs.innerHTML = "";
   const gQuiz = document.getElementById("quiz-stage");
@@ -5955,7 +6165,7 @@ function resetClientUserState() {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
-  ["subject-selector", "analytics-subject-select", "analytics-document-select", "tutor-conversation-select", "tutor-document-select", "quiz-document-select", "fc-document-select", "plan-document-select"].forEach((id) => {
+  ["subject-selector", "analytics-subject-select", "analytics-document-select", "tutor-conversation-select", "tutor-document-select", "quiz-document-select", "fc-document-select", "fc-deck-select", "plan-document-select"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = "";
   });
