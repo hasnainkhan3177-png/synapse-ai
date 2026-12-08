@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: synapse-ai
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 app:app
+    healthCheckPath: /health
+    disk:
+      name: synapse-data
+      mountPath: /var/data/synapse
+      sizeGB: 5
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SYNAPSE_REQUIRE_AUTH
+        value: "true"
+      - key: SYNAPSE_ALLOW_HEADER_AUTH
+        value: "false"
+      - key: SYNAPSE_DATA_DIR
+        value: /var/data/synapse
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: MAX_UPLOAD_MB
+        value: "25"

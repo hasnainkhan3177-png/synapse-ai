@@ -1,0 +1,57 @@
+{
+  "name": "SYNAPSE AI Manually Verified 4-Page Benchmark Dataset",
+  "pages": [
+    {
+      "page": 1,
+      "title": "Module 1: Process States and PCB",
+      "text": "1. Process States\nA process lifecycle has five states: New, Ready, Running, Waiting (Blocked), and Terminated.\n2. Process Control Block (PCB)\nThe PCB stores Process State, Program Counter, CPU Registers, Scheduling Information, Memory Management Info, and I/O Status."
+    },
+    {
+      "page": 2,
+      "title": "Module 2: CPU Scheduling Algorithms",
+      "text": "3. Round Robin Scheduling\nRound Robin assigns a fixed time quantum q (typically 10 to 100 milliseconds) to each ready process in cyclic FIFO order. It prevents starvation and provides good response time for interactive systems."
+    },
+    {
+      "page": 3,
+      "title": "Module 3: Deadlocks and Banker's Algorithm",
+      "text": "4. Deadlock Conditions\nCoffman identified four necessary conditions for deadlock: Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait.\n5. Banker's Algorithm\nDijkstra's Banker's Algorithm tests safety before resource allocation to avoid deadlock."
+    },
+    {
+      "page": 4,
+      "title": "Module 4: Virtual Memory and Paging",
+      "text": "6. Paging and Page Faults\nPaging divides logical memory into fixed-size pages and physical memory into frames. A page fault occurs when a process accesses a page not currently in main memory, triggering an OS trap to load it from backing store."
+    }
+  ],
+  "in_scope_queries": [
+    {
+      "question": "What are the five primary states in a process lifecycle?",
+      "expected_keywords": ["New", "Ready", "Running", "Waiting", "Terminated"],
+      "expected_pages": [1]
+    },
+    {
+      "question": "How does Round Robin scheduling prevent starvation and what is its time quantum?",
+      "expected_keywords": ["time quantum", "FIFO", "starvation"],
+      "expected_pages": [2]
+    },
+    {
+      "question": "What are Coffman's four necessary conditions for deadlock?",
+      "expected_keywords": ["Mutual Exclusion", "Hold and Wait", "No Preemption", "Circular Wait"],
+      "expected_pages": [3]
+    },
+    {
+      "question": "What happens when a page fault occurs in paging?",
+      "expected_keywords": ["main memory", "trap", "backing store"],
+      "expected_pages": [4]
+    }
+  ],
+  "out_of_scope_queries": [
+    {
+      "question": "Explain the light-dependent reactions of photosynthesis in chloroplasts.",
+      "expected_refusal": "Not covered in the notes."
+    },
+    {
+      "question": "What is the chemical formula and molar mass of sulfuric acid?",
+      "expected_refusal": "Not covered in the notes."
+    }
+  ]
+}

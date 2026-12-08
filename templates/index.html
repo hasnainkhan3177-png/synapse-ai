@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>SYNAPSE AI — Personal Exam-Preparation Intelligence</title>
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon.svg') }}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/katex/katex.min.css') }}?v=32" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=32" />
+</head>
+<body class="auth-locked">
+  <div class="app-shell">
+    <!-- Sidebar Backdrop (mobile/tablet) -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <!-- Shared Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <span class="brand-title">SYNAPSE AI</span>
+          <span class="brand-sub">Exam-Prep Intelligence</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Workspace</div>
+        <button class="nav-item active" data-screen="dashboard" onclick="navigateTo('dashboard')">
+          <span class="nav-icon" aria-hidden="true">⌂</span> Dashboard
+        </button>
+        <button class="nav-item" data-screen="profile" onclick="navigateTo('profile')">
+          <span class="nav-icon" aria-hidden="true">👤</span> Learning Profile
+        </button>
+        <button class="nav-item" data-screen="subjects" onclick="navigateTo('subjects')">
+          <span class="nav-icon" aria-hidden="true">◫</span> My Subjects
+        </button>
+        <button class="nav-item" data-screen="subject-detail" onclick="navigateTo('subject-detail')">
+          <span class="nav-icon" aria-hidden="true">📄</span> Subject Notes &amp; Files
+        </button>
+        <button class="nav-item" data-screen="syllabus" onclick="navigateTo('syllabus')">
+          <span class="nav-icon" aria-hidden="true">☰</span> Syllabus Explorer
+        </button>
+
+        <div class="nav-section-label">Preparation Loop</div>
+        <button class="nav-item" data-screen="tutor" onclick="navigateTo('tutor')">
+          <span class="nav-icon" aria-hidden="true">💬</span> AI Tutor (5 Modes)
+        </button>
+        <button class="nav-item" data-screen="papers" onclick="navigateTo('papers')">
+          <span class="nav-icon" aria-hidden="true">📜</span> Question Papers
+        </button>
+        <button class="nav-item" data-screen="evaluator" onclick="navigateTo('evaluator')">
+          <span class="nav-icon" aria-hidden="true">📝</span> Exam Evaluator
+        </button>
+        <button class="nav-item" data-screen="quiz" onclick="navigateTo('quiz')">
+          <span class="nav-icon" aria-hidden="true">✓</span> Practice &amp; Quizzes
+        </button>
+        <button class="nav-item" data-screen="planner" onclick="navigateTo('planner')">
+          <span class="nav-icon" aria-hidden="true">📅</span> Study Planner
+        </button>
+        <button class="nav-item" data-screen="pomodoro" onclick="navigateTo('pomodoro')">
+          <span class="nav-icon" aria-hidden="true">⏱</span> Focus Timer
+          <span id="nav-timer-badge" class="nav-badge" hidden></span>
+        </button>
+        <button class="nav-item" data-screen="flashcards" onclick="navigateTo('flashcards')">
+          <span class="nav-icon" aria-hidden="true">🗂</span> Flashcards
+          <span id="nav-due-badge" class="nav-badge" hidden>0</span>
+        </button>
+
+        <div class="nav-section-label">Insights</div>
+        <button class="nav-item" data-screen="analytics" onclick="navigateTo('analytics')">
+          <span class="nav-icon" aria-hidden="true">📊</span> My Progress
+        </button>
+        <button class="nav-item" data-screen="settings" onclick="navigateTo('settings')">
+          <span class="nav-icon" aria-hidden="true">⚙</span> Settings &amp; Privacy
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div>Local DB: <span class="mono">data/synapse.db</span></div>
+        <div id="sidebar-status-line">Grounded in your syllabus &amp; notes</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Shared Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" aria-label="Open navigation menu" onclick="toggleSidebar(true)">☰</button>
+          <div class="breadcrumb" aria-label="Breadcrumb">
+            <span>SYNAPSE AI</span>
+            <span aria-hidden="true">/</span>
+            <span id="breadcrumb-subject">My Subject</span>
+            <span aria-hidden="true">/</span>
+            <span id="breadcrumb-screen" class="breadcrumb-current">Dashboard</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="topbar-search">
+            <input id="global-topic-search" type="search" placeholder="Search syllabus topics..." aria-label="Search syllabus topics" />
+          </div>
+          <select id="subject-selector" class="subject-select" aria-label="Current subject"></select>
+          <span id="topbar-chunks-pill" class="badge badge-neutral">0 chunks</span>
+          <button id="theme-toggle-btn" class="icon-btn" type="button" aria-label="Toggle color theme" onclick="toggleTheme()">
+            <span id="theme-icon">☾</span> <span id="theme-label">Dark</span>
+          </button>
+          <button id="topbar-profile-pill" class="profile-pill profile-pill-btn" type="button" title="Open Personal Learning Profile" onclick="navigateTo('profile')">Learning Profile</button>
+          <button id="topbar-logout-btn" class="btn btn-sm" type="button" onclick="handleAuthLogout()" hidden>Sign Out</button>
+        </div>
+      </header>
+
+      <!-- Screens Container -->
+      <main class="workspace">
+
+        <!-- 1. DASHBOARD -->
+        <section id="screen-dashboard" class="screen active" aria-labelledby="dash-title">
+          <div class="page-header">
+            <div>
+              <h1 id="dash-title" class="page-title">Welcome back, Student — <span id="dash-subject-label">My Subject</span></h1>
+              <p class="page-subtitle">Your Personal Exam-Preparation Intelligence System — measured from your real syllabus, notes, and assessments.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn" onclick="navigateTo('syllabus')">Official Syllabus</button>
+              <button class="btn" onclick="navigateTo('subject-detail')">Upload Notes</button>
+              <button class="btn btn-primary" onclick="runQuickDiagnostic()">Start Diagnostic Quiz</button>
+            </div>
+          </div>
+
+          <!-- Prominent Next Best Action Hero Card -->
+          <div id="dash-next-action" class="orchestrator-hero stack-sm" style="margin-bottom: 16px;"></div>
+
+          <!-- Real Stored Preparation Metrics -->
+          <div class="grid-4">
+            <div class="stat-card">
+              <div class="stat-label">Syllabus Completion</div>
+              <div id="dash-syllabus-val" class="stat-value">0%</div>
+              <div id="dash-assessed-sub" class="stat-sub">0 assessed · 0 unassessed</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Strong / Weak Topics</div>
+              <div id="dash-sw-val" class="stat-value">0 / 0</div>
+              <div id="dash-readiness-sub" class="stat-sub">Est. Readiness: 0%</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Upcoming Exam Date</div>
+              <div id="dash-exam-val" class="stat-value">Not set</div>
+              <div id="dash-plan-sub" class="stat-sub">Plan: 0 / 0 tasks</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Flashcards Due</div>
+              <div id="dash-cards-val" class="stat-value">0</div>
+              <div class="stat-sub">Spaced repetition queue</div>
+            </div>
+          </div>
+
+          <!-- Phase 6B: Compact Daily Study Streak & Weekly Activity Calendar -->
+          <div id="dash-streak-card" class="card streak-card stack-sm" style="margin-top: 16px;">
+            <div class="streak-header-row">
+              <div class="streak-title-wrap">
+                <span class="streak-flame-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13.5 2.1c.2 2.4-.9 4.2-2.2 5.7-.9 1-1.7 2.1-1.7 3.7 0 1.4.8 2.5 1.8 3.1-.3-1.2.1-2.5 1.1-3.5.7-.7 1.4-1.5 1.7-2.6 1.7 1.2 3.3 3.4 3.3 6.2 0 3.7-2.9 6.8-6.6 6.8A6.5 6.5 0 0 1 4.5 15c0-3.3 2.1-6.1 4.4-8.2 1.7-1.6 3.3-2.9 4.6-4.7z"/>
+                  </svg>
+                </span>
+                <h2 class="card-title" style="margin: 0;">Daily Study Streak</h2>
+                <span id="dash-streak-today-badge" class="badge badge-neutral">Not yet studied</span>
+              </div>
+              <div class="streak-header-meta">
+                <span id="dash-streak-tz-label" class="streak-tz-label">Timezone: UTC</span>
+                <button id="dash-weekly-report-btn" class="btn btn-sm" type="button" onclick="openWeeklyReportFromDashboard()">📊 Weekly Report</button>
+                <button class="btn btn-sm" type="button" onclick="navigateTo('profile')">Timezone Settings</button>
+              </div>
+            </div>
+
+            <div class="streak-body-grid">
+              <div class="streak-metrics-group">
+                <div class="streak-metric-tile">
+                  <div class="streak-metric-val" id="dash-streak-current">0 days</div>
+                  <div class="streak-metric-lbl">Current Streak</div>
+                </div>
+                <div class="streak-metric-tile">
+                  <div class="streak-metric-val" id="dash-streak-longest">0 days</div>
+                  <div class="streak-metric-lbl">Longest Streak</div>
+                </div>
+                <div class="streak-metric-tile">
+                  <div class="streak-metric-val" id="dash-streak-active-days">0 days</div>
+                  <div class="streak-metric-lbl">Active Study Days</div>
+                </div>
+              </div>
+
+              <div class="streak-calendar-panel">
+                <div class="streak-calendar-head">Last 7 Calendar Days</div>
+                <div id="dash-streak-calendar" class="streak-calendar-grid" aria-label="Weekly study activity calendar"></div>
+              </div>
+            </div>
+
+            <div class="streak-footer-row">
+              <span id="dash-streak-msg" class="streak-status-msg">Complete a focus session or quiz to keep your streak going.</span>
+              <span id="dash-streak-rules" class="field-hint" style="margin: 0;">Qualifying activity: Completed Focus (&ge; 20 min active) or Submitted Quiz (&ge; 3 answered questions).</span>
+            </div>
+          </div>
+
+          <!-- Agentic Study Orchestrator Goal Bar -->
+          <div class="card stack-md" style="margin-top: 16px;">
+            <div class="card-header" style="margin-bottom: 4px;">
+              <div>
+                <h2 class="card-title">Study Orchestrator — Plan or Run a Bounded Workflow</h2>
+                <p class="page-subtitle" style="margin-top: 2px;">Checks your uploaded notes, syllabus coverage, past-paper gaps, and quiz history using validated tools.</p>
+              </div>
+              <span class="badge badge-info">Controlled Tool Registry</span>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group" style="flex: 2; min-width: 240px;">
+                <label class="form-label" for="orch-goal-input">Study Goal</label>
+                <input id="orch-goal-input" class="input" type="text" placeholder="e.g., My exam is in 5 days, help me prepare" />
+              </div>
+              <div class="form-group" style="max-width: 170px;">
+                <label class="form-label" for="orch-exam-date">Exam Date (optional)</label>
+                <input id="orch-exam-date" class="input" type="date" />
+              </div>
+              <div class="form-group" style="max-width: 130px;">
+                <label class="form-label" for="orch-daily-hours">Hours / Day</label>
+                <input id="orch-daily-hours" class="input" type="number" min="0.5" max="16" step="0.5" placeholder="e.g., 2" />
+              </div>
+              <button id="orch-run-btn" class="btn btn-primary" type="button" onclick="handleRunOrchestrator()">Run Study Workflow</button>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button class="chip" type="button" onclick="fillOrchestratorPreset('Help me prepare for my exam')">Exam prep workflow</button>
+              <button class="chip" type="button" onclick="fillOrchestratorPreset('Run a diagnostic quiz to find my weak topics')">Find weak topics</button>
+              <button class="chip" type="button" onclick="fillOrchestratorPreset('I missed a study session, revise my plan')">Revise missed plan</button>
+            </div>
+
+            <div id="orch-result-container" hidden></div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 16px;">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Today's Study Plan</h2>
+                <button class="btn btn-sm" onclick="navigateTo('planner')">Open Planner</button>
+              </div>
+              <div id="dash-today-plan"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Weak, Strong &amp; Unassessed Topics</h2>
+                <button class="btn btn-sm" onclick="navigateTo('analytics')">View Analytics</button>
+              </div>
+              <div id="dash-weak-topics"></div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 16px;">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Recent Assessment Performance</h2>
+                <button class="btn btn-sm" onclick="navigateTo('quiz')">Practice Quiz</button>
+              </div>
+              <div id="dash-recent-activity"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Active Subjects</h2>
+                <button class="btn btn-sm" onclick="navigateTo('subjects')">Manage</button>
+              </div>
+              <div id="dash-subjects-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. MY SUBJECTS -->
+        <section id="screen-subjects" class="screen" aria-labelledby="subjects-title">
+          <div class="page-header">
+            <div>
+              <h1 id="subjects-title" class="page-title">My Subjects</h1>
+              <p class="page-subtitle">Each subject isolates its syllabus, notes, question papers, quizzes, and study schedule.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-primary" onclick="openSubjectModal('create')">+ New Subject</button>
+            </div>
+          </div>
+          <div id="subjects-grid" class="grid-3"></div>
+        </section>
+
+        <!-- 3. SUBJECT DETAIL (UPLOAD & FILES) -->
+        <section id="screen-subject-detail" class="screen" aria-labelledby="detail-title">
+          <div class="page-header">
+            <div>
+              <h1 id="detail-title" class="page-title">Subject Workspace: <span id="detail-subject-name">My Subject</span></h1>
+              <p class="page-subtitle">Upload lecture PDFs/TXT (duplicates automatically prevented), check OCR status, and map notes to syllabus.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn" onclick="navigateTo('syllabus')">Syllabus &amp; Mapping</button>
+              <button class="btn" onclick="navigateTo('papers')">Question Papers</button>
+              <button class="btn btn-primary" onclick="runQuickDiagnostic()">Diagnostic Quiz</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-md">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Upload Course Notes</h2>
+                <span class="badge badge-neutral">.pdf, .txt (max 25 MB)</span>
+              </div>
+
+              <div id="upload-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose or drop PDF or TXT files">
+                <div style="font-weight: 600; font-size: 14px;">Choose PDF or TXT files, or drop them here</div>
+                <div style="font-size: 12.5px; color: var(--text-muted); margin-top: 4px;">
+                  Automatically maps uploaded notes to official syllabus topics and rejects duplicate files.
+                </div>
+                <input id="file-input" type="file" accept=".pdf,.txt" multiple hidden />
+              </div>
+
+              <div id="selected-files-list" style="font-size: 12.5px; color: var(--text-secondary);"></div>
+
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer;">
+                  <input id="upload-reset-checkbox" type="checkbox" /> Replace existing notes in this subject
+                </label>
+                <button id="upload-submit-btn" class="btn btn-primary" type="button" onclick="handleUpload()">Upload &amp; Process Notes</button>
+              </div>
+
+              <div id="upload-progress-box" hidden class="stack-sm">
+                <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                  <span id="upload-progress-msg">Reading pages...</span>
+                  <span id="upload-progress-pct">0%</span>
+                </div>
+                <div class="progress-track"><div id="upload-progress-fill" class="progress-fill" style="width: 0%"></div></div>
+              </div>
+
+              <div id="upload-feedback"></div>
+            </div>
+
+            <div class="card stack-md">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Uploaded Files &amp; Extraction Status</h2>
+                <button class="btn btn-sm btn-danger" onclick="handleResetSubject()">Clear Subject Notes</button>
+              </div>
+              <div id="subject-files-container"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <div class="card-header">
+              <h2 class="card-title">Extracted Note Headings Preview</h2>
+              <button class="btn btn-sm" onclick="navigateTo('syllabus')">Open Official Syllabus Engine</button>
+            </div>
+            <div id="detail-outline-preview"></div>
+          </div>
+        </section>
+
+        <!-- 4. AI TUTOR (5 MODES) -->
+        <section id="screen-tutor" class="screen" aria-labelledby="tutor-title">
+          <div class="page-header">
+            <div>
+              <h1 id="tutor-title" class="page-title">AI Tutor</h1>
+              <p class="page-subtitle">5 learning modes grounded strictly in your course notes with verified page citations.</p>
+            </div>
+            <div class="header-actions" style="flex-wrap:wrap;gap:6px;">
+              <button id="tutor-profile-hint" class="badge badge-neutral" style="border:1px solid var(--border);cursor:pointer;" type="button" onclick="navigateTo('profile')" title="Manage Personal Learning Profile">Profile: Default</button>
+              <select id="tutor-conversation-select" class="input" style="max-width:210px;padding:4px 8px;font-size:12.5px;" aria-label="Previous tutor conversations" onchange="switchTutorConversation(this.value)">
+                <option value="">New Chat</option>
+              </select>
+              <button class="btn btn-sm" onclick="renameActiveSubject()" title="Rename the active subject">Rename Subject</button>
+              <button class="btn btn-sm" onclick="startNewTutorConversation()">New Chat</button>
+              <button class="btn btn-sm" onclick="clearTutorChat()">Clear Chat</button>
+              <button class="btn btn-sm" onclick="navigateTo('evaluator')">Open Full Answer Evaluator</button>
+            </div>
+          </div>
+
+          <div class="tutor-layout">
+            <!-- Conversation Pane -->
+            <div class="card tutor-chat-box">
+              <div class="tutor-controls" style="flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;flex-wrap:wrap;">
+                    <label for="tutor-document-select" style="font-size:12px;font-weight:600;color:var(--text-muted);white-space:nowrap;">Source Document:</label>
+                    <select id="tutor-document-select" class="input" style="max-width:340px;padding:5px 10px;font-size:12.5px;" aria-label="AI Tutor source document" onchange="onTutorDocumentChange(this.value)">
+                      <option value="">All documents</option>
+                    </select>
+                  </div>
+                  <div id="tutor-active-doc-badge" style="font-size:12px;color:var(--text-secondary);">Active source: All documents</div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">Mode:</span>
+                    <button class="chip style-chip active" data-style="learn" onclick="setExplanationStyle('learn')">Learn</button>
+                    <button class="chip style-chip" data-style="understand" onclick="setExplanationStyle('understand')">Understand</button>
+                    <button class="chip style-chip" data-style="practise" onclick="setExplanationStyle('practise')">Practise</button>
+                    <button class="chip style-chip" data-style="exam_mode" onclick="setExplanationStyle('exam_mode')">Exam Mode</button>
+                    <button class="chip style-chip" data-style="evaluate" onclick="setExplanationStyle('evaluate')">Evaluate</button>
+                  </div>
+
+                  <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
+                    <input id="socratic-toggle" type="checkbox" onchange="toggleSocraticMode()" /> Socratic Coach
+                  </label>
+                </div>
+              </div>
+
+              <div id="tutor-messages" class="chat-messages"></div>
+
+              <div style="padding: 8px 14px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; background: var(--bg-subtle);">
+                <button class="chip" onclick="sendTutorPrompt('show outline')">Show outline</button>
+                <button class="chip" onclick="sendTutorPrompt('What are the key definitions?')">Key definitions</button>
+                <button class="chip" onclick="sendTutorPrompt('explain each and every topic')">Walk through topics</button>
+                <button class="chip" onclick="sendTutorPrompt('previous')">Previous</button>
+                <button class="chip" onclick="sendTutorPrompt('repeat')">Repeat</button>
+                <button class="chip" onclick="sendTutorPrompt('next')">Next topic →</button>
+              </div>
+
+              <form class="chat-input-bar" onsubmit="event.preventDefault(); handleTutorSubmit();">
+                <input id="tutor-input" class="input" type="text" placeholder="Ask a question, request an exam answer, or submit a practice response..." />
+                <button id="tutor-send-btn" class="btn btn-primary" type="submit">Ask</button>
+              </form>
+            </div>
+
+            <!-- Dedicated Source Citation Panel -->
+            <aside class="card source-panel stack-md" aria-label="Source Citations">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Source Passages</h2>
+                <span id="tutor-signal-badge" class="badge badge-neutral">Waiting</span>
+              </div>
+              <div id="tutor-sources-panel" class="stack-sm">
+                <div class="empty-state" style="padding: 24px 14px;">
+                  <h3>No citations yet</h3>
+                  <div>Ask a question to inspect retrieved files, page numbers, and note excerpts.</div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 5. PREVIOUS QUESTION PAPER INTELLIGENCE -->
+        <section id="screen-papers" class="screen" aria-labelledby="papers-title">
+          <div class="page-header">
+            <div>
+              <h1 id="papers-title" class="page-title">Previous Question Paper Intelligence</h1>
+              <p class="page-subtitle">Upload university exam papers to extract questions, verify topic frequencies, and find unpractised topics.</p>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <div class="form-row">
+              <div class="form-group" style="flex:2;min-width:200px;">
+                <label class="form-label" for="paper-file-input">Question Paper (PDF or TXT)</label>
+                <input id="paper-file-input" class="input" type="file" accept=".pdf,.txt" />
+              </div>
+              <div class="form-group" style="max-width:130px;">
+                <label class="form-label" for="paper-year-input">Exam Year</label>
+                <input id="paper-year-input" class="input" type="text" placeholder="e.g., 2024" />
+              </div>
+              <div class="form-group" style="max-width:180px;">
+                <label class="form-label" for="paper-session-input">Session / Term</label>
+                <input id="paper-session-input" class="input" type="text" placeholder="e.g., Dec/Jan" />
+              </div>
+              <button id="paper-upload-btn" class="btn btn-primary" type="button" onclick="handleUploadPaper()">Upload &amp; Extract Questions</button>
+            </div>
+            <div class="alert alert-info" style="font-size:12.5px;">
+              Frequency counts reflect strictly the papers you uploaded. SYNAPSE AI never invents historical frequency or predicts guaranteed exam questions.
+            </div>
+          </div>
+
+          <div id="papers-intel-container" style="margin-top: 16px;" class="stack-lg"></div>
+        </section>
+
+        <!-- 6. EXAM ANSWER EVALUATOR -->
+        <section id="screen-evaluator" class="screen" aria-labelledby="evaluator-title">
+          <div class="page-header">
+            <div>
+              <h1 id="evaluator-title" class="page-title">Exam Answer Evaluator</h1>
+              <p class="page-subtitle">Paste your written answer for rubric-based feedback grounded in your notes. Valid alternative explanations are respected.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-md">
+              <div class="form-group">
+                <label class="form-label" for="eval-question-input">Examination Question</label>
+                <input id="eval-question-input" class="input" type="text" placeholder="e.g., Explain Process States and the role of PCB in an Operating System." />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="eval-topic-input">Syllabus Topic (optional)</label>
+                  <input id="eval-topic-input" class="input" type="text" list="outline-topic-suggestions" placeholder="e.g., Process States" />
+                </div>
+                <div class="form-group" style="max-width:120px;">
+                  <label class="form-label" for="eval-max-marks">Max Marks</label>
+                  <input id="eval-max-marks" class="input" type="number" min="1" max="100" value="10" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="eval-answer-input">Your Written Answer</label>
+                <textarea id="eval-answer-input" class="textarea" rows="7" placeholder="Type or paste your complete exam answer here..."></textarea>
+              </div>
+              <details>
+                <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);">Optional Reference Answer &amp; Custom Rubric Weights (%)</summary>
+                <div class="stack-sm" style="margin-top:10px;">
+                  <div class="form-group">
+                    <label class="form-label" for="eval-ref-input">Marking Scheme / Reference Answer (optional)</label>
+                    <textarea id="eval-ref-input" class="textarea" rows="3" placeholder="Paste official key points if available..."></textarea>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group"><label class="form-label">Conceptual (%)</label><input id="rubric-concept" class="input" type="number" value="30" /></div>
+                    <div class="form-group"><label class="form-label">Key Points (%)</label><input id="rubric-points" class="input" type="number" value="25" /></div>
+                    <div class="form-group"><label class="form-label">Quality (%)</label><input id="rubric-quality" class="input" type="number" value="20" /></div>
+                    <div class="form-group"><label class="form-label">Structure (%)</label><input id="rubric-structure" class="input" type="number" value="15" /></div>
+                    <div class="form-group"><label class="form-label">Completeness (%)</label><input id="rubric-missing" class="input" type="number" value="10" /></div>
+                  </div>
+                </div>
+              </details>
+              <button id="eval-submit-btn" class="btn btn-primary" type="button" onclick="handleEvaluateAnswer()">Evaluate Answer</button>
+            </div>
+
+            <div class="stack-md">
+              <div id="eval-result-container">
+                <div class="empty-state">
+                  <h3>No evaluation run yet</h3>
+                  <div>Submit a written answer to view Strengths, Missing Points, Incorrect Statements, Improvements, and an indicative rubric score.</div>
+                </div>
+              </div>
+              <div id="eval-history-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. STUDY PLANNER -->
+        <section id="screen-planner" class="screen" aria-labelledby="planner-title">
+          <div class="page-header">
+            <div>
+              <h1 id="planner-title" class="page-title">Adaptive Study Planner</h1>
+              <p class="page-subtitle">Balances your Learning Profile, daily time budget, and Phase 2 mastery priorities across Today and your 7-day week.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-sm" type="button" onclick="navigateTo('pomodoro')">⏱ Focus Timer</button>
+              <button class="btn btn-sm" type="button" onclick="renameActiveSubject()">Rename Subject</button>
+              <button class="btn" onclick="exportPlanICS()">Export .ICS Calendar</button>
+              <button class="btn" onclick="exportPlanPDF()">Export PDF</button>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <div class="form-row planner-controls-row">
+              <div class="form-group">
+                <label class="form-label" for="plan-scope-select">Plan Scope</label>
+                <select id="plan-scope-select" class="input" onchange="onPlannerScopeChange()">
+                  <option value="subject">Current Subject</option>
+                  <option value="all">All My Subjects</option>
+                </select>
+              </div>
+              <div class="form-group" id="plan-document-group">
+                <label class="form-label" for="plan-document-select">Source Document</label>
+                <select id="plan-document-select" class="input" onchange="onPlannerDocumentChange()">
+                  <option value="">All documents</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="plan-exam-date">Exam Date (Optional)</label>
+                <input id="plan-exam-date" class="input" type="date" />
+              </div>
+              <div class="form-group" style="max-width: 120px;">
+                <label class="form-label" for="plan-days-input">Horizon (Days)</label>
+                <input id="plan-days-input" class="input" type="number" min="1" max="30" value="7" />
+              </div>
+              <div class="form-group" style="max-width: 135px;">
+                <label class="form-label" for="plan-hours-input">Daily Hours</label>
+                <input id="plan-hours-input" class="input" type="number" min="0.5" max="16" step="0.5" value="2" />
+              </div>
+            </div>
+            <div class="planner-action-bar">
+              <button id="plan-generate-btn" class="btn btn-primary" type="button" onclick="handleGenerateDraftPlan()">Generate Adaptive Draft</button>
+              <button id="plan-adapt-btn" class="btn btn-secondary" type="button" onclick="handleAdaptFuturePlan()">Adapt Future Tasks</button>
+              <button id="plan-revise-btn" class="btn" type="button" onclick="handleReviseActivePlan()">Reschedule Missed</button>
+              <span id="plan-profile-hint" class="planner-profile-hint"></span>
+            </div>
+          </div>
+
+          <div id="plan-draft-container" style="margin-top: 16px;" hidden></div>
+          <div id="plan-active-container" style="margin-top: 16px;"></div>
+          <div id="plan-history-container" style="margin-top: 16px;"></div>
+        </section>
+
+        <!-- 8. PRACTICE & QUIZZES -->
+        <section id="screen-quiz" class="screen" aria-labelledby="quiz-title">
+          <div class="page-header">
+            <div>
+              <h1 id="quiz-title" class="page-title">Practice &amp; Diagnostic Quizzes</h1>
+              <p class="page-subtitle">Measure topic mastery with evidence, inspect mistakes, and adapt your study plan when results change.</p>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="quiz-subject-select">Subject</label>
+                <select id="quiz-subject-select" class="input" onchange="onQuizSubjectChange(this.value)"></select>
+              </div>
+              <div class="form-group" style="flex: 1.4;">
+                <label class="form-label" for="quiz-document-select">Source Document (PDF / TXT)</label>
+                <select id="quiz-document-select" class="input" onchange="onQuizDocumentChange(this.value)">
+                  <option value="">All documents</option>
+                </select>
+              </div>
+            </div>
+            <div id="quiz-selected-source-info" class="field-hint" style="margin-top: -6px;">
+              Select a source document or use All documents before generating a quiz.
+            </div>
+
+            <div class="form-row">
+              <div class="form-group" style="flex: 1.5;">
+                <label class="form-label" for="quiz-topic-input">Topic (or select from syllabus)</label>
+                <input id="quiz-topic-input" class="input" type="text" list="outline-topic-suggestions" placeholder="Enter topic or click Diagnostic..." />
+                <datalist id="outline-topic-suggestions"></datalist>
+              </div>
+              <div class="form-group" style="max-width: 120px;">
+                <label class="form-label" for="quiz-count-select">Questions</label>
+                <select id="quiz-count-select" class="select">
+                  <option value="3">3 MCQs</option>
+                  <option value="5" selected>5 MCQs</option>
+                  <option value="8">8 MCQs</option>
+                  <option value="10">10 MCQs</option>
+                </select>
+              </div>
+              <div class="form-group" style="max-width: 140px;">
+                <label class="form-label" for="quiz-difficulty-select">Difficulty</label>
+                <select id="quiz-difficulty-select" class="select">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                  <option value="mixed">Mixed</option>
+                </select>
+              </div>
+              <div class="form-group" style="max-width: 170px;">
+                <label class="form-label" for="quiz-style-select">Question Style</label>
+                <select id="quiz-style-select" class="select">
+                  <option value="mixed" selected>Mixed</option>
+                  <option value="conceptual">Conceptual</option>
+                  <option value="numerical">Numerical</option>
+                  <option value="application">Application-based</option>
+                </select>
+              </div>
+              <button id="quiz-start-btn" class="btn btn-primary" type="button" onclick="handleStartTopicQuiz()">Generate Topic Quiz</button>
+              <button id="quiz-diag-btn" class="btn btn-secondary" type="button" onclick="runQuickDiagnostic()">Topic-Balanced Diagnostic</button>
+            </div>
+          </div>
+
+          <div id="quiz-stage" style="margin-top: 16px;"></div>
+          <div id="quiz-results-stage" style="margin-top: 16px;"></div>
+          <div id="quiz-history-stage" style="margin-top: 16px;"></div>
+        </section>
+
+        <!-- 9. FLASHCARDS (SPACED REVISION) -->
+        <section id="screen-flashcards" class="screen" aria-labelledby="flashcards-title">
+          <div class="page-header">
+            <div>
+              <h1 id="flashcards-title" class="page-title">Flashcards &amp; Spaced Revision</h1>
+              <p class="page-subtitle">Cards marked "Review again" return within minutes; "Know it" cards schedule progressively further out.</p>
+            </div>
+          </div>
+
+          <div class="card stack-md">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="fc-subject-select">Subject</label>
+                <select id="fc-subject-select" class="input" onchange="onFlashcardSubjectChange(this.value)"></select>
+              </div>
+              <div class="form-group" style="flex: 1.4;">
+                <label class="form-label" for="fc-document-select">Source Document (PDF / TXT)</label>
+                <select id="fc-document-select" class="input" onchange="onFlashcardDocumentChange(this.value)">
+                  <option value="">-- Select source document --</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="fc-selected-source-info" class="field-hint" style="margin-top: -6px;">
+              Select a subject and source document before generating a deck.
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="fc-topic-input">Topic Focus (optional)</label>
+                <input id="fc-topic-input" class="input" type="text" list="fc-topic-suggestions" placeholder="e.g., Projectile Motion or leave blank for core concepts" />
+                <datalist id="fc-topic-suggestions"></datalist>
+              </div>
+              <div class="form-group" style="max-width: 130px;">
+                <label class="form-label" for="fc-count-input">Card Count</label>
+                <input id="fc-count-input" class="input" type="number" min="1" max="10" value="5" />
+              </div>
+              <button id="fc-gen-btn" class="btn btn-primary" type="button" onclick="handleGenerateFlashcards()">Generate Deck</button>
+            </div>
+
+            <div id="fc-error-banner" class="alert alert-danger" hidden></div>
+          </div>
+
+          <div id="fc-saved-decks-bar" class="card" style="margin-top: 12px; padding: 12px 16px;" hidden>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="font-size:13px;font-weight:600;color:var(--text-secondary);">Saved Flashcard Decks</div>
+              <select id="fc-deck-select" class="input" style="max-width:460px;flex:1;min-width:220px;" aria-label="Saved flashcard decks" onchange="onFlashcardDeckSelected(this.value)">
+                <option value="">Select a saved deck...</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="fc-deck-stage" style="margin-top: 16px;"></div>
+        </section>
+
+        <!-- 9B. PHASE 6A: POMODORO FOCUS TIMER -->
+        <section id="screen-pomodoro" class="screen" aria-labelledby="pomodoro-title">
+          <div class="page-header">
+            <div>
+              <h1 id="pomodoro-title" class="page-title">Focus Timer</h1>
+              <p class="page-subtitle">Structured study sessions and breaks synced accurately across reloads. Completing a timer logs the focus session without auto-completing Study Planner tasks.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-sm" type="button" onclick="navigateTo('planner')">📅 Back to Study Planner</button>
+            </div>
+          </div>
+
+          <div class="card pomo-hero-card stack-md">
+            <div class="pomo-top-row">
+              <div class="pomo-mode-tabs" role="tablist" aria-label="Timer mode">
+                <button id="pomo-mode-focus" class="pomo-mode-tab active" type="button" onclick="selectPomodoroMode('focus')">Focus</button>
+                <button id="pomo-mode-short_break" class="pomo-mode-tab" type="button" onclick="selectPomodoroMode('short_break')">Short Break</button>
+                <button id="pomo-mode-long_break" class="pomo-mode-tab" type="button" onclick="selectPomodoroMode('long_break')">Long Break</button>
+              </div>
+              <div class="pomo-cycle-wrap">
+                <span id="pomo-status-pill" class="badge badge-neutral">Idle</span>
+                <span id="pomo-cycle-label" class="pomo-cycle-label">Cycle: 0 of 4</span>
+                <div id="pomo-cycle-dots" class="pomo-cycle-dots" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="pomo-clock-stage">
+              <div id="pomo-countdown" class="pomo-clock" aria-live="polite">25:00</div>
+              <div id="pomo-clock-sub" class="pomo-clock-sub">Ready for a 25-minute focus session</div>
+              <div id="pomo-active-task-pill" class="pomo-task-pill" hidden></div>
+            </div>
+
+            <div id="pomo-completion-banner" class="pomo-completion-banner" hidden>
+              <div class="pomo-completion-copy">
+                <strong id="pomo-completion-title">Focus session completed!</strong>
+                <span id="pomo-completion-text"></span>
+              </div>
+              <div id="pomo-completion-actions" class="pomo-completion-actions"></div>
+            </div>
+
+            <div class="pomo-controls">
+              <button id="pomo-start-btn" class="btn btn-primary pomo-main-btn" type="button" onclick="startPomodoroSessionUI()">▶ Start Focus</button>
+              <button id="pomo-pause-btn" class="btn btn-primary pomo-main-btn" type="button" onclick="pausePomodoroSessionUI()" hidden>⏸ Pause</button>
+              <button id="pomo-resume-btn" class="btn btn-primary pomo-main-btn" type="button" onclick="resumePomodoroSessionUI()" hidden>▶ Resume</button>
+              <button id="pomo-reset-btn" class="btn" type="button" onclick="resetPomodoroSessionUI()" hidden>↺ Reset</button>
+              <button id="pomo-skip-btn" class="btn" type="button" onclick="skipPomodoroSessionUI()" hidden>⏭ Skip Break</button>
+            </div>
+
+            <!-- Phase 6C: Optional Break-Only Memory Match Mini-Game -->
+            <div id="pomo-break-game-card" class="pomo-break-game-card stack-sm" hidden>
+              <div id="pomo-break-offer-view" class="pomo-break-offer-row">
+                <div class="pomo-break-offer-copy">
+                  <strong>Take a short mental break?</strong>
+                  <span class="field-hint" style="margin: 0;">Optional 1–3 min Memory Match card game. Does not affect streaks, tasks, or break duration.</span>
+                </div>
+                <div class="pomo-break-offer-controls">
+                  <div class="pomo-diff-group" role="group" aria-label="Memory Match difficulty">
+                    <button id="pomo-diff-easy" class="btn btn-sm active" type="button" onclick="setMemoryMatchDifficulty('easy')">Easy (8)</button>
+                    <button id="pomo-diff-medium" class="btn btn-sm" type="button" onclick="setMemoryMatchDifficulty('medium')">Medium (12)</button>
+                    <button id="pomo-diff-hard" class="btn btn-sm" type="button" onclick="setMemoryMatchDifficulty('hard')">Hard (16)</button>
+                  </div>
+                  <button id="pomo-play-game-btn" class="btn btn-sm btn-primary" type="button" onclick="openMemoryMatchGameUI()">Play Memory Match</button>
+                  <button id="pomo-just-rest-btn" class="btn btn-sm" type="button" onclick="dismissMemoryMatchOfferUI()">Just Rest</button>
+                </div>
+              </div>
+
+              <div id="pomo-break-rest-view" class="pomo-break-rest-row" hidden>
+                <span class="field-hint" style="margin: 0;">Enjoy your break and rest cleanly. Your timer continues running above.</span>
+                <button id="pomo-show-game-btn" class="btn btn-sm" type="button" onclick="reopenMemoryMatchOfferUI()">Play Memory Match</button>
+              </div>
+
+              <div id="pomo-break-paused-note" class="pomo-break-paused-note" hidden>
+                Break timer is paused — Memory Match is unavailable until you resume your break above.
+              </div>
+
+              <div id="pomo-memory-stage" class="pomo-memory-stage stack-sm" hidden>
+                <div class="pomo-memory-header">
+                  <div>
+                    <div class="pomo-memory-title-row">
+                      <strong>Memory Match</strong>
+                      <span id="pomo-memory-diff-badge" class="badge badge-info">Easy</span>
+                    </div>
+                    <div class="pomo-memory-stats">
+                      <span id="pomo-memory-pairs">Pairs: 0 / 4</span>
+                      <span aria-hidden="true">·</span>
+                      <span id="pomo-memory-moves">Moves: 0</span>
+                    </div>
+                  </div>
+                  <div class="pomo-memory-actions">
+                    <button id="pomo-memory-restart-btn" class="btn btn-sm" type="button" onclick="restartMemoryMatchUI()">↻ Restart</button>
+                    <button id="pomo-memory-exit-btn" class="btn btn-sm" type="button" onclick="exitMemoryMatchUI()">Return to Break Timer</button>
+                  </div>
+                </div>
+
+                <div id="pomo-memory-complete-banner" class="pomo-memory-complete" hidden>
+                  <div id="pomo-memory-complete-text" style="font-size: 13px;"></div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="pomo-memory-play-again-btn" class="btn btn-sm btn-primary" type="button" onclick="restartMemoryMatchUI()">Play Again</button>
+                    <button id="pomo-memory-done-exit-btn" class="btn btn-sm" type="button" onclick="exitMemoryMatchUI()">Return to Break Timer</button>
+                  </div>
+                </div>
+
+                <div id="pomo-memory-grid" class="pomo-memory-grid" role="grid" aria-label="Memory Match cards"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 16px;">
+            <div class="card stack-md">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Study Task Link &amp; Settings</h2>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="pomo-task-select">Link a Study Planner Task (optional)</label>
+                <select id="pomo-task-select" class="input" onchange="onPomodoroTaskSelectChange(this.value)">
+                  <option value="">No linked task (general focus)</option>
+                </select>
+                <div class="field-hint">Completing a focus session never automatically marks a Study Planner task completed — you stay in control.</div>
+              </div>
+
+              <details id="pomo-settings-details" class="pomo-settings-box">
+                <summary class="pomo-settings-summary">Timer Duration &amp; Sound Settings</summary>
+                <div class="stack-sm" style="margin-top: 12px;">
+                  <div class="pomo-settings-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="pomo-pref-focus">Focus (min)</label>
+                      <input id="pomo-pref-focus" class="input" type="number" min="1" max="90" value="25" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="pomo-pref-short">Short Break (min)</label>
+                      <input id="pomo-pref-short" class="input" type="number" min="1" max="30" value="5" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="pomo-pref-long">Long Break (min)</label>
+                      <input id="pomo-pref-long" class="input" type="number" min="1" max="60" value="15" />
+                    </div>
+                  </div>
+                  <label class="pomo-toggle-row">
+                    <input id="pomo-chime-toggle" type="checkbox" onchange="onPomodoroChimeToggle(this.checked)" />
+                    <span>Play a soft completion tone when the tab is active (off by default)</span>
+                  </label>
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button id="pomo-save-prefs-btn" class="btn btn-sm btn-primary" type="button" onclick="savePomodoroPreferencesUI()">Save Durations</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="card stack-md">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Completed Focus Sessions</h2>
+                <button id="pomo-clear-history-btn" class="btn btn-sm btn-danger" type="button" onclick="confirmClearPomodoroHistory()" hidden>Clear History</button>
+              </div>
+
+              <div class="pomo-summary-row">
+                <div class="pomo-stat-box">
+                  <div id="pomo-stat-count" class="pomo-stat-val">0</div>
+                  <div class="pomo-stat-lbl">Completed Sessions</div>
+                </div>
+                <div class="pomo-stat-box">
+                  <div id="pomo-stat-minutes" class="pomo-stat-val">0 min</div>
+                  <div class="pomo-stat-lbl">Recorded Focus Time</div>
+                </div>
+              </div>
+              <div class="field-hint" style="margin-top: -4px;">Counts completed focus-timer sessions only. Breaks, skipped timers, and cancelled timers are excluded.</div>
+
+              <div id="pomo-history-list" class="pomo-history-list">
+                <div class="empty-state">No completed focus sessions yet. Start a timer to record your first session.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. MY PROGRESS & LEARNING-GAP DETECTOR -->
+        <section id="screen-analytics" class="screen" aria-labelledby="analytics-title">
+          <div class="page-header">
+            <div>
+              <h1 id="analytics-title" class="page-title">My Progress</h1>
+              <p class="page-subtitle">Evidence-based Learning-Gap Detector, topic mastery status, improvement trends, and recommended next actions.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn" onclick="refreshActiveAnalyticsView()">Refresh Progress</button>
+            </div>
+          </div>
+          <div class="pomo-mode-tabs analytics-subtabs" role="tablist" aria-label="Progress views" style="margin-bottom: 14px;">
+            <button id="analytics-tab-mastery" class="pomo-mode-tab active" type="button" role="tab" aria-selected="true" onclick="setAnalyticsViewTab('mastery')">Topic Mastery &amp; Gaps</button>
+            <button id="analytics-tab-report" class="pomo-mode-tab" type="button" role="tab" aria-selected="false" onclick="setAnalyticsViewTab('report')">My Weekly Learning Report</button>
+          </div>
+          <div class="card stack-sm" style="margin-bottom: 16px;">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="analytics-subject-select">Subject</label>
+                <select id="analytics-subject-select" class="input" onchange="onAnalyticsSubjectChange(this.value)"></select>
+              </div>
+              <div class="form-group" style="flex: 1.4;">
+                <label class="form-label" for="analytics-document-select">Source Document (PDF / TXT)</label>
+                <select id="analytics-document-select" class="input" onchange="onAnalyticsDocumentChange(this.value)">
+                  <option value="">All documents</option>
+                </select>
+              </div>
+            </div>
+            <div id="analytics-scope-info" class="field-hint" style="margin-top: -4px;">Showing evidence across selected subject and document.</div>
+          </div>
+          <div id="analytics-mastery-view">
+            <div id="analytics-container" class="stack-lg"></div>
+          </div>
+          <div id="analytics-report-view" hidden>
+            <div id="weekly-report-stage" class="stack-lg"></div>
+          </div>
+        </section>
+
+        <!-- 11. SYLLABUS-TO-READINESS ENGINE -->
+        <section id="screen-syllabus" class="screen" aria-labelledby="syllabus-title">
+          <div class="page-header">
+            <div>
+              <h1 id="syllabus-title" class="page-title">Syllabus-to-Readiness Engine</h1>
+              <p class="page-subtitle">Upload your official syllabus, review/edit extracted modules &amp; topics, map uploaded notes, and track mastery by quiz evidence.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn" onclick="handleMapNotesToSyllabus()">Re-map Notes to Syllabus</button>
+            </div>
+          </div>
+
+          <div class="card stack-md" style="margin-bottom: 16px;">
+            <h2 class="card-title">Upload or Paste Official Subject Syllabus</h2>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="syl-file-input">Syllabus File (.pdf or .txt)</label>
+                <input id="syl-file-input" class="input" type="file" accept=".pdf,.txt" />
+              </div>
+              <button id="syl-upload-btn" class="btn btn-primary" type="button" onclick="handleUploadSyllabus()">Extract Syllabus Structure</button>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="syl-paste-input">Or Paste Syllabus Modules / Topics Text</label>
+              <textarea id="syl-paste-input" class="textarea" rows="3" placeholder="Module 1: Process Management&#10;Process States: New, Ready, Running, Waiting, Terminated&#10;CPU Scheduling: FCFS, SJF, Round Robin"></textarea>
+            </div>
+          </div>
+
+          <div id="syllabus-container" class="stack-md"></div>
+        </section>
+
+        <!-- 11b. PERSONAL LEARNING PROFILE -->
+        <section id="screen-profile" class="screen" aria-labelledby="profile-title">
+          <div class="page-header">
+            <div>
+              <h1 id="profile-title" class="page-title">Personal Learning Profile</h1>
+              <p class="page-subtitle">Tell SYNAPSE AI how you prefer to learn so the AI Tutor can tailor explanations while staying strictly grounded in your notes.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn" type="button" onclick="navigateTo('tutor')">Open AI Tutor</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items: start;">
+            <form id="learning-profile-form" class="card stack-md" novalidate onsubmit="event.preventDefault(); handleSaveProfile();">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Your Study Preferences</h2>
+                <span id="profile-status-badge" class="badge badge-neutral">Not set up yet</span>
+              </div>
+
+              <div id="profile-error-banner" class="alert alert-danger" hidden></div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-education-level">Education Level</label>
+                <select id="profile-education-level" class="input" required>
+                  <option value="">Select your education level...</option>
+                  <option value="School">School</option>
+                  <option value="Undergraduate">Undergraduate</option>
+                  <option value="Postgraduate">Postgraduate</option>
+                  <option value="Competitive Exam Preparation">Competitive Exam Preparation</option>
+                  <option value="Other">Other</option>
+                </select>
+                <div class="field-hint"><strong>Why we collect this:</strong> Helps frame academic context without ever assuming your prior mastery of any specific topic.</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-course-class">Course or Class <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                <input id="profile-course-class" class="input" type="text" maxlength="120" placeholder="e.g., B.Tech Computer Science, Class 12 Physics" />
+                <div class="field-hint"><strong>Why we collect this:</strong> Keeps domain phrasing relevant to your program; SYNAPSE AI never assumes knowledge level from course titles alone.</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-subjects-interest">Subjects of Interest <span style="color:var(--text-muted);font-weight:400;">(optional, comma-separated)</span></label>
+                <input id="profile-subjects-interest" class="input" type="text" placeholder="e.g., Physics, Operating Systems, Data Structures" />
+                <div id="profile-subject-suggestions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div>
+                <div class="field-hint"><strong>Why we collect this:</strong> Highlights subjects you focus on most cleanly inside your saved profile.</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-learning-goal">Learning Goal <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                <textarea id="profile-learning-goal" class="textarea" rows="2" maxlength="500" placeholder="e.g., Build strong fundamentals from scratch and prepare thoroughly for finals"></textarea>
+                <div class="field-hint"><strong>Why we collect this:</strong> Guides whether explanations emphasize foundational intuition or exam-oriented structure when you ask.</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-explanation-style">Preferred Explanation Style</label>
+                <select id="profile-explanation-style" class="input" required>
+                  <option value="Simple">Simple — clear fundamentals and plain language</option>
+                  <option value="Detailed" selected>Detailed — thorough breakdown of concepts &amp; edge cases</option>
+                  <option value="Step-by-step">Step-by-step — numbered sequential reasoning</option>
+                  <option value="Examples-first">Examples-first — concrete examples before theory</option>
+                </select>
+                <div class="field-hint"><strong>Why we collect this:</strong> Sets your default AI Tutor teaching style. Any explicit instruction inside a question still overrides this anytime.</div>
+              </div>
+
+              <div class="form-group">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                  <label class="form-label" style="margin-bottom:0;">Upcoming Exam Dates <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                  <button class="btn btn-sm" type="button" onclick="addExamDateRow()">+ Add Exam Date</button>
+                </div>
+                <div id="profile-exam-dates-list" class="stack-sm"></div>
+                <div class="field-hint"><strong>Why we collect this:</strong> Keeps your real exam dates visible when preparing; leave blank anytime. SYNAPSE AI never invents exam dates.</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-daily-hours">Available Study Time Per Day in Hours <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                <input id="profile-daily-hours" class="input" type="number" min="0.25" max="16" step="0.25" placeholder="Optional, e.g., 2.5" />
+                <div class="field-hint"><strong>Why we collect this:</strong> Records realistic daily pacing (0.25–16 hrs/day); leave blank if your schedule varies.</div>
+              </div>
+
+              <div class="form-group">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <label class="form-label" for="profile-timezone" style="margin-bottom:0;">Study Timezone <span style="color:var(--text-muted);font-weight:400;">(optional, defaults to UTC)</span></label>
+                  <button class="btn btn-sm" type="button" onclick="detectBrowserTimezoneForProfile()">Use Browser Timezone</button>
+                </div>
+                <select id="profile-timezone" class="input" style="margin-top:6px;">
+                  <option value="">Default (UTC)</option>
+                  <option value="UTC">UTC (Coordinated Universal Time)</option>
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="America/New_York">America/New_York (Eastern)</option>
+                  <option value="America/Chicago">America/Chicago (Central)</option>
+                  <option value="America/Denver">America/Denver (Mountain)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (Pacific)</option>
+                  <option value="Europe/London">Europe/London (UK)</option>
+                  <option value="Europe/Berlin">Europe/Berlin (Central Europe)</option>
+                  <option value="Asia/Dubai">Asia/Dubai (GST)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+                  <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
+                  <option value="Australia/Sydney">Australia/Sydney (AEST/AEDT)</option>
+                </select>
+                <div class="field-hint"><strong>Why we collect this:</strong> Converts UTC study timestamps to your local calendar date accurately (including midnight &amp; daylight-saving changes) for Daily Study Streaks.</div>
+              </div>
+
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:4px;">
+                <button id="profile-save-btn" class="btn btn-primary" type="submit">Save Learning Profile</button>
+                <button class="btn" type="button" onclick="loadProfileScreen()">Reset Unsaved Edits</button>
+                <span id="profile-updated-label" style="font-size:12px;color:var(--text-muted);"></span>
+              </div>
+            </form>
+
+            <div class="stack-md">
+              <div class="card stack-md">
+                <div class="card-header" style="margin-bottom: 0;">
+                  <h2 class="card-title">Saved Profile Summary</h2>
+                  <span id="profile-student-badge" class="badge badge-info">local-student</span>
+                </div>
+                <div id="profile-summary-card">
+                  <div class="empty-state" style="padding: 20px;">
+                    <h3>No learning profile saved yet</h3>
+                    <div>Fill in your education level and preferred explanation style on the left to personalize your AI Tutor.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card stack-sm">
+                <h2 class="card-title">How Personalization Works</h2>
+                <ul style="margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.55;">
+                  <li><strong>Respects your question first:</strong> If your question explicitly asks for a brief, detailed, step-by-step, beginner, or exam-oriented answer, that takes top priority.</li>
+                  <li><strong>Never guesses your level:</strong> Course or class titles alone never cause SYNAPSE AI to skip foundational steps.</li>
+                  <li><strong>Strictly grounded in notes:</strong> Explanations of your uploaded PDFs and syllabus always cite your documents rather than inventing external facts or exam dates.</li>
+                  <li><strong>Private &amp; isolated:</strong> Stored locally in SQLite strictly scoped to your student profile.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. SETTINGS & PRIVACY -->
+        <section id="screen-settings" class="screen" aria-labelledby="settings-title">
+          <div class="page-header">
+            <div>
+              <h1 id="settings-title" class="page-title">Settings &amp; Data Privacy</h1>
+              <p class="page-subtitle">Appearance preferences, local storage transparency, LLM data flow, and deletion controls.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack-md">
+              <h2 class="card-title">Appearance &amp; PWA</h2>
+              <p class="page-subtitle">Light-first workspace with dark mode and installable Progressive Web App support.</p>
+              <div>
+                <button class="btn" onclick="toggleTheme()">Switch to <span id="settings-next-theme">Dark</span> Mode</button>
+              </div>
+            </div>
+
+            <div class="card stack-md">
+              <h2 class="card-title">Data Storage &amp; LLM Privacy</h2>
+              <ul style="margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px;">
+                <li><strong>Local Storage:</strong> Uploaded notes, official syllabi, past papers, quiz attempts, evaluations, study plans, and flashcard intervals are stored locally in <span class="mono">data/subjects/</span> and <span class="mono">data/synapse.db</span> scoped per student.</li>
+                <li><strong>External API Data Flow:</strong> When using AI features, only retrieved excerpts (capped at 4,000 characters) and your prompt are sent to the configured Groq API endpoint.</li>
+                <li><strong>Credential Safety:</strong> Keep your API key strictly inside your local <span class="mono">.env</span> file and never commit <span class="mono">.env</span> or <span class="mono">data/</span>.</li>
+              </ul>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn btn-danger" onclick="handleResetSubject()">Clear Current Subject Notes</button>
+              </div>
+            </div>
+
+            <div class="card stack-md" id="settings-account-card">
+              <div class="card-header" style="margin-bottom: 0;">
+                <h2 class="card-title">Account &amp; Session Security</h2>
+                <span id="settings-auth-badge" class="badge badge-neutral">Checking...</span>
+              </div>
+              <div id="settings-account-info" class="field-hint" style="margin: 0;">Loading account status...</div>
+              <form id="settings-change-pw-form" class="stack-sm" onsubmit="event.preventDefault(); handleChangePassword();" hidden>
+                <div class="form-group">
+                  <label class="form-label" for="settings-cur-password">Current Password</label>
+                  <input id="settings-cur-password" class="input" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="settings-new-password">New Password (min 8 chars)</label>
+                  <input id="settings-new-password" class="input" type="password" minlength="8" autocomplete="new-password" required />
+                </div>
+                <div id="settings-pw-feedback" class="field-hint" style="margin: 0;" hidden></div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                  <button class="btn btn-primary" type="submit">Update Password</button>
+                  <button id="settings-logout-btn" class="btn" type="button" onclick="handleAuthLogout()">Sign Out</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Mobile quick navigation">
+    <button class="mobile-nav-btn active" data-screen="dashboard" onclick="navigateTo('dashboard')">⌂<span>Home</span></button>
+    <button class="mobile-nav-btn" data-screen="syllabus" onclick="navigateTo('syllabus')">☰<span>Syllabus</span></button>
+    <button class="mobile-nav-btn" data-screen="tutor" onclick="navigateTo('tutor')">💬<span>Tutor</span></button>
+    <button class="mobile-nav-btn" data-screen="quiz" onclick="navigateTo('quiz')">✓<span>Quiz</span></button>
+    <button class="mobile-nav-btn" data-screen="planner" onclick="navigateTo('planner')">📅<span>Plan</span></button>
+    <button class="mobile-nav-btn" data-screen="pomodoro" onclick="navigateTo('pomodoro')">⏱<span>Focus</span></button>
+  </nav>
+
+  <!-- Create/Rename Subject Modal -->
+  <div id="subject-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="subject-modal-title">
+    <div class="modal-card stack-md">
+      <div class="card-header" style="margin-bottom: 0;">
+        <h2 id="subject-modal-title" class="card-title">New Subject</h2>
+        <button class="btn btn-sm" type="button" onclick="closeSubjectModal()">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subject-modal-input">Subject Name</label>
+        <input id="subject-modal-input" class="input" type="text" placeholder="e.g., Operating Systems (BCS303)" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn" type="button" onclick="closeSubjectModal()">Cancel</button>
+        <button id="subject-modal-save" class="btn btn-primary" type="button" onclick="saveSubjectModal()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Study Task Modal -->
+  <div id="task-edit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div class="modal-card stack-md">
+      <div class="card-header" style="margin-bottom: 0;">
+        <h2 id="task-modal-title" class="card-title">Edit Study Task</h2>
+        <button class="btn btn-sm" type="button" onclick="closeTaskEditModal()">✕</button>
+      </div>
+      <input id="task-edit-id" type="hidden" />
+      <div class="form-group">
+        <label class="form-label" for="task-edit-topic">Topic</label>
+        <input id="task-edit-topic" class="input" type="text" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="task-edit-subtopic">Source / Subtopic Notes</label>
+        <input id="task-edit-subtopic" class="input" type="text" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="task-edit-date">Planned Date</label>
+          <input id="task-edit-date" class="input" type="date" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="task-edit-activity">Activity</label>
+          <select id="task-edit-activity" class="input">
+            <option value="tutor">AI Tutor</option>
+            <option value="quiz">Practice Quiz</option>
+            <option value="flashcards">Flashcards</option>
+            <option value="notes">Review Notes</option>
+            <option value="revision">Revision</option>
+          </select>
+        </div>
+        <div class="form-group" style="max-width: 140px;">
+          <label class="form-label" for="task-edit-hours">Hours</label>
+          <input id="task-edit-hours" class="input" type="number" min="0.25" max="16" step="0.25" />
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn" type="button" onclick="closeTaskEditModal()">Cancel</button>
+        <button class="btn btn-primary" type="button" onclick="saveTaskEditModal()">Update Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Syllabus Topic Modal -->
+  <div id="syl-topic-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="syl-modal-title">
+    <div class="modal-card stack-md">
+      <div class="card-header" style="margin-bottom: 0;">
+        <h2 id="syl-modal-title" class="card-title">Edit Syllabus Topic</h2>
+        <button class="btn btn-sm" type="button" onclick="closeSylTopicModal()">✕</button>
+      </div>
+      <input id="syl-modal-topic-id" type="hidden" />
+      <input id="syl-modal-module-id" type="hidden" />
+      <div class="form-group">
+        <label class="form-label" for="syl-modal-title-input">Topic Title</label>
+        <input id="syl-modal-title-input" class="input" type="text" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syl-modal-subs-input">Subtopics (comma-separated)</label>
+        <input id="syl-modal-subs-input" class="input" type="text" placeholder="e.g., FCFS, SJF, Round Robin" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn" type="button" onclick="closeSylTopicModal()">Cancel</button>
+        <button class="btn btn-primary" type="button" onclick="saveSylTopicModal()">Save Topic</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal (Destructive / History Actions) -->
+  <div id="confirm-action-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card stack-md">
+      <div class="card-header" style="margin-bottom: 0;">
+        <h2 id="confirm-modal-title" class="card-title">Confirm Action</h2>
+        <button id="confirm-modal-close-btn" class="btn btn-sm" type="button" onclick="closeConfirmModal()">✕</button>
+      </div>
+      <div id="confirm-modal-body" class="confirm-modal-body"></div>
+      <label id="confirm-modal-checkbox-row" class="confirm-checkbox-row" hidden>
+        <input id="confirm-modal-checkbox" type="checkbox" />
+        <span id="confirm-modal-checkbox-label"></span>
+      </label>
+      <div id="confirm-modal-error" class="alert alert-danger" hidden></div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+        <button id="confirm-modal-cancel-btn" class="btn" type="button" onclick="closeConfirmModal()">Cancel</button>
+        <button id="confirm-modal-confirm-btn" class="btn btn-danger" type="button" onclick="executeConfirmModalAction()">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authentication Gate Modal -->
+  <div id="auth-gate-modal" class="auth-gate-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+    <div class="auth-gate-card">
+      <div class="auth-gate-brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <h2 id="auth-gate-title" style="margin:0; font-size: 18px;">SYNAPSE AI</h2>
+          <div class="field-hint" style="margin:2px 0 0;">Sign in to access your private study workspace</div>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="auth-tab-login" class="btn auth-tab-btn active" type="button" onclick="switchAuthTab('login')">Sign In</button>
+        <button id="auth-tab-register" class="btn auth-tab-btn" type="button" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+
+      <div id="auth-error-banner" class="alert alert-danger" hidden></div>
+
+      <form id="auth-login-form" class="stack-sm" onsubmit="event.preventDefault(); handleAuthLogin();">
+        <div class="form-group">
+          <label class="form-label" for="auth-login-identifier">Email or Username</label>
+          <input id="auth-login-identifier" class="input" type="text" autocomplete="username" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-login-password">Password</label>
+          <input id="auth-login-password" class="input" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        </div>
+        <button id="auth-login-submit" class="btn btn-primary" type="submit" style="width: 100%;">Sign In</button>
+      </form>
+
+      <form id="auth-register-form" class="stack-sm" onsubmit="event.preventDefault(); handleAuthRegister();" hidden>
+        <div class="form-group">
+          <label class="form-label" for="auth-reg-name">Full Name</label>
+          <input id="auth-reg-name" class="input" type="text" autocomplete="name" placeholder="e.g., Asha Sharma" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-reg-email">Email Address</label>
+          <input id="auth-reg-email" class="input" type="email" autocomplete="email" placeholder="asha@example.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-reg-username">Username (optional)</label>
+          <input id="auth-reg-username" class="input" type="text" autocomplete="username" placeholder="asha_s" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-reg-password">Password (at least 8 characters)</label>
+          <input id="auth-reg-password" class="input" type="password" minlength="8" autocomplete="new-password" placeholder="Create a strong password" required />
+        </div>
+        <button id="auth-register-submit" class="btn btn-primary" type="submit" style="width: 100%;">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='vendor/katex/katex.min.js') }}?v=32"></script>
+  <script src="{{ url_for('static', filename='vendor/katex/auto-render.min.js') }}?v=32"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}?v=32"></script>
+  <script src="{{ url_for('static', filename='js/memory_game.js') }}?v=32"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=32"></script>
+</body>
+</html>

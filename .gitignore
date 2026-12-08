@@ -1,0 +1,45 @@
+# Secrets and local environment (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Python virtual environments, bytecode, and test/coverage caches
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local runtime data, SQLite databases (+ WAL/SHM/journal), backups, and private student uploads
+data/
+backups/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pdf
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

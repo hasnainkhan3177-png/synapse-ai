@@ -1,0 +1,29 @@
+Operating Systems: Processes and Threads
+
+A process is an instance of a computer program that is being executed by one or many threads. It contains the program code and its current activity. Depending on the operating system, a process may be made up of multiple threads of execution that execute instructions concurrently.
+
+Process States:
+A process lifecycle in modern operating systems consists of five primary states:
+1. New: The process is being created.
+2. Ready: The process is waiting to be assigned to a processor.
+3. Running: Instructions are being executed by the CPU.
+4. Waiting (Blocked): The process is waiting for some event to occur (such as an I/O completion or reception of a signal).
+5. Terminated: The process has finished execution.
+
+Process Control Block (PCB):
+Each process is represented in the operating system by a Process Control Block (PCB), also called a task control block. A PCB contains many pieces of information associated with a specific process:
+- Process State: State can be new, ready, running, waiting, or terminated.
+- Program Counter: Indicates the address of the next instruction to be executed for this process.
+- CPU Registers: Accumulators, index registers, stack pointers, and general-purpose registers.
+- CPU-Scheduling Information: Priorities, scheduling queue pointers, and other scheduling parameters.
+- Memory-Management Information: Value of base and limit registers, page tables, or segment tables.
+- Accounting Information: Amount of CPU used, time limits, account numbers, job or process numbers.
+- I/O Status Information: List of I/O devices allocated to the process, list of open files, etc.
+
+Inter-Process Communication (IPC):
+Processes executing concurrently may be either independent processes or cooperating processes. Cooperating processes require an inter-process communication (IPC) mechanism that will allow them to exchange data and information. There are two fundamental models of IPC:
+1. Shared Memory: A region of memory that is shared by cooperating processes is established. Processes can then exchange information by reading and writing data in the shared areas.
+2. Message Passing: Communication takes place by means of messages exchanged between cooperating processes. Messages can be exchanged through direct or indirect naming, synchronous or asynchronous primitives.
+
+Virtual Memory and Paging:
+Virtual memory is a memory management technique that provides an idealized abstraction of the storage resources that are actually available on a given machine. Paging is a memory management scheme that eliminates the need for contiguous allocation of physical memory. The physical memory is broken into fixed-sized blocks called frames, and logical memory is broken into blocks of the same size called pages. When a process is to be executed, its pages are loaded into any available memory frames from backing store. The page table translates logical addresses to physical addresses.
