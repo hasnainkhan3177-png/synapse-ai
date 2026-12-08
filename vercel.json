@@ -1,13 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
-    }
-  ],
   "functions": {
-    "api/index.py": {
+    "app.py": {
       "maxDuration": 60,
       "excludeFiles": "{test_*.py,run_requested_tests.py,eval_dataset.json,sample_notes.txt,docs/**,scripts/**,backups/**,data/**,*.md,*.bat,*.vbs,*.log,Dockerfile,Procfile,render.yaml}"
     }
