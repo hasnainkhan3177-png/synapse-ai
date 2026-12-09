@@ -1285,6 +1285,8 @@ button, input, select, textarea {
   .tutor-controls > div > div {
     min-width: 0 !important;
     max-width: 100%;
+    width: 100%;
+    flex: 1 1 100% !important;
   }
   #tutor-document-select {
     max-width: 100% !important;
