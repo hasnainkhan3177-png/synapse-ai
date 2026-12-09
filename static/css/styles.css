@@ -1273,10 +1273,24 @@ button, input, select, textarea {
   .tutor-controls {
     padding: 10px 12px;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .tutor-controls > div {
+    min-width: 0 !important;
+    max-width: 100%;
+    width: 100%;
+  }
+  .tutor-controls > div > div {
+    min-width: 0 !important;
+    max-width: 100%;
   }
   #tutor-document-select {
     max-width: 100% !important;
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
   .tutor-mode-row,
   .tutor-quick-prompts {
@@ -1284,7 +1298,10 @@ button, input, select, textarea {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    width: 100%;
     max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding: 8px 12px !important;
   }
   .tutor-mode-row {
@@ -1294,10 +1311,14 @@ button, input, select, textarea {
   .tutor-quick-prompts::-webkit-scrollbar {
     display: none;
   }
+  .tutor-mode-row > span,
   .tutor-mode-row .chip,
   .tutor-quick-prompts .chip {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+  .tutor-mode-row .chip,
+  .tutor-quick-prompts .chip {
     padding: 5px 10px;
     font-size: 12px;
   }
