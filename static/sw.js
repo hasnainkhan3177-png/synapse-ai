@@ -1,4 +1,4 @@
-const CACHE_NAME = "synapse-ai-shell-v34";
+const CACHE_NAME = "synapse-ai-shell-v35";
 const SHELL_ASSETS = [
   "/static/vendor/katex/katex.min.css",
   "/static/vendor/katex/katex.min.js",

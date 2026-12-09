@@ -394,7 +394,7 @@
                   <div id="tutor-active-doc-badge" style="font-size:12px;color:var(--text-secondary);">Active source: All documents</div>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <div class="tutor-mode-row" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                     <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">Mode:</span>
                     <button class="chip style-chip active" data-style="learn" onclick="setExplanationStyle('learn')">Learn</button>
                     <button class="chip style-chip" data-style="understand" onclick="setExplanationStyle('understand')">Understand</button>
@@ -411,7 +411,7 @@
 
               <div id="tutor-messages" class="chat-messages"></div>
 
-              <div style="padding: 8px 14px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; background: var(--bg-subtle);">
+              <div class="tutor-quick-prompts" style="padding: 8px 14px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; background: var(--bg-subtle);">
                 <button class="chip" onclick="sendTutorPrompt('show outline')">Show outline</button>
                 <button class="chip" onclick="sendTutorPrompt('What are the key definitions?')">Key definitions</button>
                 <button class="chip" onclick="sendTutorPrompt('explain each and every topic')">Walk through topics</button>
